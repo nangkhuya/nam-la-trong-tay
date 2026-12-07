@@ -12,7 +12,7 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   QA_TOPICS,
   SITUATION_PRESETS,
@@ -58,6 +58,9 @@ export function AdvisorTab({
   const [adviceSourceLabel, setAdviceSourceLabel] = useState<string>('');
   const [notebookConvId, setNotebookConvId] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
+  const responseCacheRef = useRef<
+    Map<string, { text: string; source: string; conversationId?: string }>
+  >(new Map());
 
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -76,10 +79,23 @@ export function AdvisorTab({
   const effectiveInstruction =
     activeNotebook?.instruction?.trim() || notebookConfig?.defaultInstruction?.trim() || '';
 
+  // Pre-warm bridge connection when AdvisorTab opens
+  useEffect(() => {
+    const endpoint = activeNotebook?.webhookEndpoint?.trim();
+    if (!notebookConfig?.enabled || !endpoint) return;
+    const healthUrl = endpoint.replace(/\/api\/notebook\/ask\/?$/, '/health');
+    fetch(healthUrl, { method: 'GET' }).catch(() => {});
+  }, [notebookConfig?.enabled, activeNotebook?.webhookEndpoint]);
+
   const queryNotebookOrGemini = async (
     prompt: string,
     useConversationId?: string
   ): Promise<{ text: string; source: string; citations?: string[]; conversationId?: string } | null> => {
+    const cacheKey = `${activeNotebook?.id || 'default'}|${effectiveLength}|${effectiveInstruction}|${prompt.trim().toLowerCase()}`;
+    if (!useConversationId && responseCacheRef.current.has(cacheKey)) {
+      return responseCacheRef.current.get(cacheKey)!;
+    }
+
     // 1. Try Owner's connected Gemini Notebook Webhook / Bridge (e.g. bridge/notebook_bridge.py)
     if (notebookConfig?.enabled && activeNotebook?.webhookEndpoint?.trim()) {
       const controller = new AbortController();
@@ -103,11 +119,15 @@ export function AdvisorTab({
           const data = await res.json();
           const answer = data?.answer || data?.text || data?.reply || data?.response;
           if (answer) {
-            return {
+            const cleaned = {
               text: stripInlineCitations(String(answer)),
               source: `Phản hồi từ Gemini Notebook: ${activeNotebook.name}`,
               conversationId: data?.conversationId || useConversationId,
             };
+            if (!useConversationId) {
+              responseCacheRef.current.set(cacheKey, cleaned);
+            }
+            return cleaned;
           }
         }
       } catch {
@@ -433,6 +453,23 @@ export function AdvisorTab({
               </button>
             </div>
           </div>
+
+          {/* Instant loading indicator while waiting for NotebookLM */}
+          {loading && !aiCustomAdvice && (
+            <div
+              className="rounded-3xl p-5 border animate-pulse space-y-2"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <p className="text-xs font-semibold" style={{ color: 'var(--accent-leaf)' }}>
+                Đang hỏi {activeNotebook?.name || 'Notebook'}...
+              </p>
+              <div className="h-3 rounded-full w-3/4" style={{ backgroundColor: 'var(--bg-secondary)' }} />
+              <div className="h-3 rounded-full w-1/2" style={{ backgroundColor: 'var(--bg-secondary)' }} />
+            </div>
+          )}
 
           {/* AI / Notebook Custom Response if available */}
           {aiCustomAdvice && (

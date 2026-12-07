@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import os
 import re
 import time
@@ -10,9 +11,52 @@ from pydantic import BaseModel
 DEFAULT_NOTEBOOK_ID = os.environ.get(
     "NOTEBOOK_ID", "f1aa0418-6798-4057-8847-3cdd46cc004a"
 )
-CACHE_TTL_SECONDS = int(os.environ.get("CACHE_TTL_SECONDS", "300"))
+CACHE_TTL_SECONDS = int(os.environ.get("CACHE_TTL_SECONDS", "900"))
 
-app = FastAPI(title="Nam La Trong Tay - NotebookLM Bridge", version="1.0.0")
+# Persistent client & in-memory TTL cache
+_client_ctx: Any = None
+_client: Any = None
+_response_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+
+
+async def get_notebook_client():
+    global _client_ctx, _client
+    if _client is not None:
+        return _client
+    from notebooklm import NotebookLMClient  # type: ignore
+
+    _client_ctx = await NotebookLMClient.from_storage()
+    _client = await _client_ctx.__aenter__()
+    return _client
+
+
+async def reset_notebook_client():
+    global _client_ctx, _client
+    if _client_ctx is not None:
+        try:
+            await _client_ctx.__aexit__(None, None, None)
+        except Exception:
+            pass
+    _client_ctx = None
+    _client = None
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Warm up persistent NotebookLM client on startup to eliminate cold-start latency
+    try:
+        await get_notebook_client()
+    except Exception:
+        pass
+    yield
+    await reset_notebook_client()
+
+
+app = FastAPI(
+    title="Nam La Trong Tay - NotebookLM Bridge",
+    version="1.1.0",
+    lifespan=lifespan,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,9 +65,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
-
-# Simple in-memory TTL cache: (notebook_id, normalized_question) -> (timestamp, payload)
-_response_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 
 
 class AskRequest(BaseModel):
@@ -36,8 +77,8 @@ class AskRequest(BaseModel):
 
 
 LENGTH_DIRECTIVES = {
-    "ngan": "Trả lời ngắn gọn, cô đọng trong khoảng 3-5 câu hoặc 3 gạch đầu dòng dễ nhớ.",
-    "vua": "Trả lời vừa phải (khoảng 2-3 đoạn ngắn), rõ ràng, có ví dụ ứng dụng đời sống.",
+    "ngan": "Trả lời ngắn gọn, cô đọng trong 3-5 câu hoặc 3 gạch đầu dòng dễ nhớ.",
+    "vua": "Trả lời vừa phải (2-3 đoạn ngắn), rõ ràng, có ví dụ ứng dụng đời sống.",
     "chi-tiet": "Trả lời chi tiết, phân tích sâu gốc rễ tâm lý, dẫn chứng kinh điển và các bước thực hành cụ thể.",
 }
 
@@ -54,6 +95,8 @@ async def health() -> dict[str, Any]:
     return {
         "ok": True,
         "notebookId": DEFAULT_NOTEBOOK_ID,
+        "clientReady": _client is not None,
+        "cacheSize": len(_response_cache),
         "service": "nam-la-trong-tay-notebook-bridge",
     }
 
@@ -69,7 +112,11 @@ async def ask_notebook(req: AskRequest) -> dict[str, Any]:
     instruction_text = (req.instruction or "").strip()
     cache_key = (notebook_id, f"{length_key}|{instruction_text}|{question.lower()}")
 
-    # Build guided prompt for NotebookLM
+    if not req.conversationId and cache_key in _response_cache:
+        ts, cached = _response_cache[cache_key]
+        if time.time() - ts < CACHE_TTL_SECONDS:
+            return {**cached, "cached": True}
+
     guidance_parts = []
     if instruction_text:
         guidance_parts.append(f"Hướng dẫn: {instruction_text}")
@@ -82,22 +129,18 @@ async def ask_notebook(req: AskRequest) -> dict[str, Any]:
         else question
     )
 
-    # Return cached response for stateless identical queries
-    if not req.conversationId and cache_key in _response_cache:
-        ts, cached = _response_cache[cache_key]
-        if time.time() - ts < CACHE_TTL_SECONDS:
-            return {**cached, "cached": True}
-
     try:
-        from notebooklm import NotebookLMClient  # type: ignore
-    except ImportError as exc:
-        raise HTTPException(
-            status_code=500,
-            detail="Chưa cài đặt notebooklm-py. Hãy chạy: pip install -r requirements.txt",
-        ) from exc
-
-    try:
-        async with await NotebookLMClient.from_storage() as client:
+        client = await get_notebook_client()
+        try:
+            result = await client.chat.ask(
+                notebook_id,
+                effective_question,
+                conversation_id=req.conversationId,
+            )
+        except Exception:
+            # Reconnect once if persistent session expired
+            await reset_notebook_client()
+            client = await get_notebook_client()
             result = await client.chat.ask(
                 notebook_id,
                 effective_question,
