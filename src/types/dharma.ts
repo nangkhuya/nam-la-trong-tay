@@ -118,4 +118,11 @@ export interface UserProgress {
   customTeacherTeachings?: TeacherTeaching[];
   removedTeacherTeachingIds?: string[];
   ownerPin?: string;
+  notebookConfig?: {
+    enabled: boolean;
+    notebookName: string;
+    notebookUrl?: string;
+    webhookEndpoint?: string;
+    groundedContext?: string;
+  };
 }

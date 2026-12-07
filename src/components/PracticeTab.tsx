@@ -31,6 +31,7 @@ interface PracticeTabProps {
   onSetGeminiApiKey: (key: string) => void;
   onAddTeacherTeaching: (item: Omit<TeacherTeaching, 'id'>) => void;
   onRemoveTeacherTeaching: (id: string) => void;
+  onSetNotebookConfig: (cfg: NonNullable<UserProgress['notebookConfig']>) => void;
 }
 
 export function PracticeTab({
@@ -43,6 +44,7 @@ export function PracticeTab({
   onSetGeminiApiKey,
   onAddTeacherTeaching,
   onRemoveTeacherTeaching,
+  onSetNotebookConfig,
 }: PracticeTabProps) {
   const [subTab, setSubTab] = useState<'journal' | 'quiz' | 'settings'>('journal');
 
@@ -794,6 +796,102 @@ export function PracticeTab({
                       </div>
                     );
                   })}
+                </div>
+
+                {/* Gemini Notebook Connection (Owner Only) */}
+                <div
+                  className="p-4 rounded-2xl border space-y-3"
+                  style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold uppercase" style={{ color: 'var(--accent-saffron)' }}>
+                      Kết nối Gemini Notebook cho mục Tư Vấn Tình Huống
+                    </p>
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(progress.notebookConfig?.enabled)}
+                        onChange={(e) =>
+                          onSetNotebookConfig({
+                            notebookName: progress.notebookConfig?.notebookName || 'Notebook Phật Pháp Ứng Dụng',
+                            notebookUrl: progress.notebookConfig?.notebookUrl || '',
+                            webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
+                            groundedContext: progress.notebookConfig?.groundedContext || '',
+                            enabled: e.target.checked,
+                          })
+                        }
+                      />
+                      <span>Bật kết nối</span>
+                    </label>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={progress.notebookConfig?.notebookName || ''}
+                    onChange={(e) =>
+                      onSetNotebookConfig({
+                        enabled: Boolean(progress.notebookConfig?.enabled),
+                        notebookName: e.target.value,
+                        notebookUrl: progress.notebookConfig?.notebookUrl || '',
+                        webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
+                        groundedContext: progress.notebookConfig?.groundedContext || '',
+                      })
+                    }
+                    placeholder="Tên Notebook (vd: Kho Kinh & Pháp Thoại Ứng Dụng)"
+                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                  />
+
+                  <input
+                    type="url"
+                    value={progress.notebookConfig?.notebookUrl || ''}
+                    onChange={(e) =>
+                      onSetNotebookConfig({
+                        enabled: Boolean(progress.notebookConfig?.enabled),
+                        notebookName: progress.notebookConfig?.notebookName || '',
+                        notebookUrl: e.target.value,
+                        webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
+                        groundedContext: progress.notebookConfig?.groundedContext || '',
+                      })
+                    }
+                    placeholder="Link NotebookLM chia sẻ (https://notebooklm.google.com/notebook/...)"
+                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                  />
+
+                  <input
+                    type="url"
+                    value={progress.notebookConfig?.webhookEndpoint || ''}
+                    onChange={(e) =>
+                      onSetNotebookConfig({
+                        enabled: Boolean(progress.notebookConfig?.enabled),
+                        notebookName: progress.notebookConfig?.notebookName || '',
+                        notebookUrl: progress.notebookConfig?.notebookUrl || '',
+                        webhookEndpoint: e.target.value,
+                        groundedContext: progress.notebookConfig?.groundedContext || '',
+                      })
+                    }
+                    placeholder="Endpoint cầu nối NotebookLM (POST { question } -> { answer })"
+                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                  />
+
+                  <textarea
+                    rows={3}
+                    value={progress.notebookConfig?.groundedContext || ''}
+                    onChange={(e) =>
+                      onSetNotebookConfig({
+                        enabled: Boolean(progress.notebookConfig?.enabled),
+                        notebookName: progress.notebookConfig?.notebookName || '',
+                        notebookUrl: progress.notebookConfig?.notebookUrl || '',
+                        webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
+                        groundedContext: e.target.value,
+                      })
+                    }
+                    placeholder="Hoặc dán tóm tắt / tri thức xuất từ Gemini Notebook tại đây để AI trả lời bám sát Notebook..."
+                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                  />
                 </div>
               </div>
             )}

@@ -29,6 +29,13 @@ const DEFAULT_PROGRESS: UserProgress = {
   customTeacherTeachings: [],
   removedTeacherTeachingIds: [],
   ownerPin: '2026',
+  notebookConfig: {
+    enabled: false,
+    notebookName: 'Notebook Phật Pháp Ứng Dụng',
+    notebookUrl: '',
+    webhookEndpoint: '',
+    groundedContext: '',
+  },
 };
 
 export function useAppState() {
@@ -179,6 +186,10 @@ export function useAppState() {
     setProgress((prev) => ({ ...prev, ownerPin }));
   };
 
+  const setNotebookConfig = (notebookConfig: NonNullable<UserProgress['notebookConfig']>) => {
+    setProgress((prev) => ({ ...prev, notebookConfig }));
+  };
+
   return {
     progress,
     allTeacherTeachings,
@@ -192,5 +203,6 @@ export function useAppState() {
     addTeacherTeaching,
     removeTeacherTeaching,
     setOwnerPin,
+    setNotebookConfig,
   };
 }

@@ -34,6 +34,7 @@ export function App() {
     saveQuizScore,
     addTeacherTeaching,
     removeTeacherTeaching,
+    setNotebookConfig,
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<TabId>('today');
@@ -174,6 +175,7 @@ export function App() {
               {activeTab === 'advisor' && (
                 <AdvisorTab
                   geminiApiKey={progress.geminiApiKey}
+                  notebookConfig={progress.notebookConfig}
                   onSelectTerm={setSelectedTerm}
                   onOpenLesson={handleOpenLesson}
                 />
@@ -196,6 +198,7 @@ export function App() {
                   onSetGeminiApiKey={setGeminiApiKey}
                   onAddTeacherTeaching={addTeacherTeaching}
                   onRemoveTeacherTeaching={removeTeacherTeaching}
+                  onSetNotebookConfig={setNotebookConfig}
                 />
               )}
             </>

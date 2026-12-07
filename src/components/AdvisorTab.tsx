@@ -2,8 +2,10 @@ import {
   AlertTriangle,
   BookOpen,
   Compass,
+  ExternalLink,
   HeartHandshake,
   MessageCircleHeart,
+  NotebookTabs,
   Send,
   Sparkles,
 } from 'lucide-react';
@@ -11,10 +13,11 @@ import { useState } from 'react';
 import { QA_TOPICS, SITUATION_PRESETS, matchQAOffline, matchSituationOffline } from '../data/advisor';
 import { DICTIONARY_TERMS } from '../data/dictionary';
 import { SUTRA_LESSONS } from '../data/lessons';
-import type { DictionaryTerm, SituationAdvice, SutraLesson } from '../types/dharma';
+import type { DictionaryTerm, SituationAdvice, SutraLesson, UserProgress } from '../types/dharma';
 
 interface AdvisorTabProps {
   geminiApiKey?: string;
+  notebookConfig?: UserProgress['notebookConfig'];
   onSelectTerm: (term: DictionaryTerm) => void;
   onOpenLesson: (lesson: SutraLesson) => void;
 }
@@ -26,11 +29,12 @@ interface ChatMessage {
   relatedTerms?: string[];
 }
 
-export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: AdvisorTabProps) {
+export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenLesson }: AdvisorTabProps) {
   const [mode, setMode] = useState<'situation' | 'chat'>('situation');
   const [situationInput, setSituationInput] = useState('');
   const [activeAdvice, setActiveAdvice] = useState<SituationAdvice>(SITUATION_PRESETS[0]);
   const [aiCustomAdvice, setAiCustomAdvice] = useState<string | null>(null);
+  const [adviceSourceLabel, setAdviceSourceLabel] = useState<string>('');
   const [loading, setLoading] = useState(false);
 
   const [chatInput, setChatInput] = useState('');
@@ -43,9 +47,42 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
     },
   ]);
 
-  const callGeminiTeacher = async (prompt: string): Promise<string | null> => {
+  const queryNotebookOrGemini = async (prompt: string): Promise<{ text: string; source: string } | null> => {
+    // 1. Try Owner's connected Gemini Notebook Webhook / Bridge (e.g. notebooklm-py HTTP bridge)
+    if (notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim()) {
+      try {
+        const res = await fetch(notebookConfig.webhookEndpoint.trim(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: prompt,
+            notebookUrl: notebookConfig.notebookUrl || '',
+            notebookName: notebookConfig.notebookName || '',
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const answer = data?.answer || data?.text || data?.reply || data?.response;
+          if (answer) {
+            return {
+              text: String(answer),
+              source: `Phản hồi từ Gemini Notebook: ${notebookConfig.notebookName}`,
+            };
+          }
+        }
+      } catch {
+        // fallback below
+      }
+    }
+
+    // 2. Try Gemini API grounded on Owner's Notebook context (if configured)
     if (!geminiApiKey?.trim()) return null;
     try {
+      const notebookGrounding =
+        notebookConfig?.enabled && notebookConfig.groundedContext?.trim()
+          ? `\n\nHãy ưu tiên trả lời dựa trên tài liệu từ Gemini Notebook "${notebookConfig.notebookName}" sau đây:\n"""\n${notebookConfig.groundedContext.trim()}\n"""`
+          : '';
+
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey.trim()}`,
         {
@@ -55,7 +92,9 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
             systemInstruction: {
               parts: [
                 {
-                  text: 'Bạn là một vị Thầy giảng Phật pháp từ bi, trí tuệ, gần gũi, thực tế (tinh thần Kinh Rừng Sīsapā / Siṃsapā - Nắm Lá Trong Tay). Hãy trả lời bằng tiếng Việt ấm áp, súc tích, tránh giáo điều khô khan, luôn gắn giáo lý với thực hành đời sống và nhắc nhở tránh hiểu lầm sai lệch.',
+                  text:
+                    'Bạn là một vị Thầy giảng Phật pháp từ bi, trí tuệ, gần gũi, thực tế (tinh thần Kinh Rừng Sīsapā / Siṃsapā - Nắm Lá Trong Tay). Hãy trả lời bằng tiếng Việt ấm áp, súc tích, tránh giáo điều khô khan, luôn gắn giáo lý với thực hành đời sống và nhắc nhở tránh hiểu lầm sai lệch.' +
+                    notebookGrounding,
                 },
               ],
             },
@@ -65,7 +104,15 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
       );
       if (!res.ok) return null;
       const data = await res.json();
-      return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) return null;
+      return {
+        text,
+        source:
+          notebookConfig?.enabled && notebookConfig.groundedContext?.trim()
+            ? `Phản hồi từ tri thức Notebook: ${notebookConfig.notebookName}`
+            : 'Phản hồi từ Trợ lý AI Phật Pháp',
+      };
     } catch {
       return null;
     }
@@ -78,13 +125,21 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
     const matched = matchSituationOffline(query);
     setActiveAdvice(matched);
     setAiCustomAdvice(null);
+    setAdviceSourceLabel('');
 
-    if (geminiApiKey?.trim()) {
+    const shouldCallRemote =
+      Boolean(geminiApiKey?.trim()) ||
+      Boolean(notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim());
+
+    if (shouldCallRemote) {
       setLoading(true);
-      const aiText = await callGeminiTeacher(
+      const result = await queryNotebookOrGemini(
         `Người học đang gặp tình huống sau trong cuộc sống: "${query}". Hãy soi chiếu tình huống này dưới góc nhìn Phật giáo: (1) Gốc rễ tâm lý đang vận hành, (2) Giáo lý/khái niệm cần áp dụng, (3) 3 bước thực hành ngay, (4) Cảnh báo hiểu lầm cần tránh.`
       );
-      if (aiText) setAiCustomAdvice(aiText);
+      if (result) {
+        setAiCustomAdvice(result.text);
+        setAdviceSourceLabel(result.source);
+      }
       setLoading(false);
     }
   };
@@ -100,10 +155,16 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
     const offline = matchQAOffline(query);
     let replyText = offline.answer;
 
-    if (geminiApiKey?.trim()) {
+    const shouldCallRemote =
+      Boolean(geminiApiKey?.trim()) ||
+      Boolean(notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim());
+
+    if (shouldCallRemote) {
       setLoading(true);
-      const aiReply = await callGeminiTeacher(query);
-      if (aiReply) replyText = aiReply;
+      const result = await queryNotebookOrGemini(query);
+      if (result) {
+        replyText = `[${result.source}]\n\n${result.text}`;
+      }
       setLoading(false);
     }
 
@@ -125,6 +186,33 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
         <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
           Soi chiếu vấn đề đời sống dưới góc nhìn Chánh Pháp, hoặc hỏi đáp giáo lý như có Thầy bên cạnh.
         </p>
+
+        {notebookConfig?.enabled && (
+          <div
+            className="mt-3 p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+            style={{
+              backgroundColor: 'var(--accent-leaf-soft)',
+              borderColor: 'var(--accent-leaf)',
+              color: 'var(--accent-leaf)',
+            }}
+          >
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <NotebookTabs className="w-4 h-4" />
+              Đã kết nối Gemini Notebook: {notebookConfig.notebookName}
+            </span>
+            {notebookConfig.notebookUrl && (
+              <a
+                href={notebookConfig.notebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 underline font-semibold"
+              >
+                <span>Mở Notebook</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Mode Switcher */}
@@ -187,7 +275,11 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                {geminiApiKey ? 'Đang bật AI Gemini hỗ trợ sâu' : 'Hoạt động ngoại tuyến tức thì (có thể thêm Gemini API ở Cài đặt)'}
+                {notebookConfig?.enabled && notebookConfig.webhookEndpoint
+                  ? `Đang nối Gemini Notebook: ${notebookConfig.notebookName}`
+                  : geminiApiKey
+                    ? 'Đang bật AI Gemini hỗ trợ sâu'
+                    : 'Hoạt động ngoại tuyến tức thì (Chủ App có thể nối Gemini Notebook trong Cài đặt)'}
               </span>
               <button
                 onClick={() => handleAnalyzeSituation()}
@@ -228,7 +320,7 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
             </div>
           </div>
 
-          {/* AI Custom Response if available */}
+          {/* AI / Notebook Custom Response if available */}
           {aiCustomAdvice && (
             <div
               className="rounded-3xl p-5 border space-y-2"
@@ -239,7 +331,7 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
             >
               <div className="flex items-center gap-2 font-bold text-sm" style={{ color: 'var(--accent-saffron)' }}>
                 <Sparkles className="w-4 h-4" />
-                <span>Lời Thầy Tư Vấn Riêng Cho Tình Huống Của Bạn</span>
+                <span>{adviceSourceLabel || 'Lời Thầy Tư Vấn Riêng Cho Tình Huống Của Bạn'}</span>
               </div>
               <p className="text-sm whitespace-pre-line leading-relaxed">{aiCustomAdvice}</p>
             </div>
