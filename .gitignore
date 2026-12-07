@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python bridge virtual environment
+bridge/.venv/
+**/__pycache__/

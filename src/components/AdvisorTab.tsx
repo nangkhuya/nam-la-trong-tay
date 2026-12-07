@@ -58,7 +58,7 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
     // 1. Try Owner's connected Gemini Notebook Webhook / Bridge (e.g. bridge/notebook_bridge.py)
     if (notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim()) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8500);
+      const timer = setTimeout(() => controller.abort(), 30000);
       try {
         const res = await fetch(notebookConfig.webhookEndpoint.trim(), {
           method: 'POST',
