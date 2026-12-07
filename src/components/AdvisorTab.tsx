@@ -52,6 +52,7 @@ export function AdvisorTab({
   const [mode, setMode] = useState<'situation' | 'chat'>('situation');
   const [situationInput, setSituationInput] = useState('');
   const [showSituationPresets, setShowSituationPresets] = useState(false);
+  const [hasConsulted, setHasConsulted] = useState(false);
   const [activeAdvice, setActiveAdvice] = useState<SituationAdvice>(SITUATION_PRESETS[0]);
   const [aiCustomAdvice, setAiCustomAdvice] = useState<string | null>(null);
   const [adviceSourceLabel, setAdviceSourceLabel] = useState<string>('');
@@ -169,6 +170,7 @@ export function AdvisorTab({
     if (!query) return;
 
     const matched = matchSituationOffline(query);
+    setHasConsulted(true);
     setActiveAdvice(matched);
     setAiCustomAdvice(null);
     setAdviceSourceLabel('');
@@ -372,6 +374,7 @@ export function AdvisorTab({
                     type="button"
                     onClick={() => {
                       setSituationInput(sit.title);
+                      setHasConsulted(true);
                       setActiveAdvice(sit);
                       setAiCustomAdvice(null);
                       setShowSituationPresets(false);
@@ -438,15 +441,16 @@ export function AdvisorTab({
             </div>
           )}
 
-          {/* Structured Dharma Guidance Card */}
-          <div
-            className="rounded-3xl p-5 sm:p-6 border space-y-4"
-            style={{
-              backgroundColor: 'var(--bg-card)',
-              borderColor: 'var(--border-subtle)',
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
+          {/* Structured Dharma Guidance Card — shown only after user asks or picks a preset */}
+          {hasConsulted && (
+            <div
+              className="rounded-3xl p-5 sm:p-6 border space-y-4"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-subtle)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+            >
             <div>
               <span
                 className="inline-block text-xs font-semibold px-2.5 py-1 rounded-full mb-2"
@@ -539,7 +543,8 @@ export function AdvisorTab({
                 <span>Đọc bài kinh liên quan: {relatedLesson.title}</span>
               </button>
             )}
-          </div>
+            </div>
+          )}
         </div>
       ) : (
         /* Chat Mode */
