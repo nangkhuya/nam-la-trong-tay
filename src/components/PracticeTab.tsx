@@ -3,36 +3,63 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   KeyRound,
+  Lock,
   Moon,
   NotebookPen,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Sun,
+  Trash2,
+  Upload,
   XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
+import { SUTRA_LESSONS } from '../data/lessons';
 import { QUIZ_QUESTIONS } from '../data/quizzes';
-import type { JournalEntry, UserProgress } from '../types/dharma';
+import type { CapacityLevel, JournalEntry, TeacherTeaching, UserProgress } from '../types/dharma';
 
 interface PracticeTabProps {
   progress: UserProgress;
+  allTeacherTeachings: TeacherTeaching[];
   onAddJournal: (entry: Omit<JournalEntry, 'id' | 'dateISO'>) => void;
   onSaveQuizScore: (quizKey: string, score: number, total: number) => void;
   onToggleDarkMode: () => void;
   onSetFontSize: (size: 'sm' | 'md' | 'lg') => void;
   onSetGeminiApiKey: (key: string) => void;
+  onAddTeacherTeaching: (item: Omit<TeacherTeaching, 'id'>) => void;
+  onRemoveTeacherTeaching: (id: string) => void;
 }
 
 export function PracticeTab({
   progress,
+  allTeacherTeachings,
   onAddJournal,
   onSaveQuizScore,
   onToggleDarkMode,
   onSetFontSize,
   onSetGeminiApiKey,
+  onAddTeacherTeaching,
+  onRemoveTeacherTeaching,
 }: PracticeTabProps) {
   const [subTab, setSubTab] = useState<'journal' | 'quiz' | 'settings'>('journal');
+
+  // Owner Admin state (locked by PIN so regular users only read)
+  const [pinInput, setPinInput] = useState('');
+  const [isOwnerUnlocked, setIsOwnerUnlocked] = useState(false);
+  const [pinError, setPinError] = useState(false);
+  const [ttLessonId, setTtLessonId] = useState(SUTRA_LESSONS[0].id);
+  const [ttTeacherName, setTtTeacherName] = useState('');
+  const [ttTitle, setTtTitle] = useState('');
+  const [ttLevel, setTtLevel] = useState<CapacityLevel | 'all'>('all');
+  const [ttSummary, setTtSummary] = useState('');
+  const [ttLinkUrl, setTtLinkUrl] = useState('');
+  const [ttLinkLabel, setTtLinkLabel] = useState('');
+  const [ttDocName, setTtDocName] = useState('');
+  const [ttDocContent, setTtDocContent] = useState('');
+  const [copiedExport, setCopiedExport] = useState(false);
 
   // Journal form state
   const [showForm, setShowForm] = useState(false);
@@ -484,6 +511,292 @@ export function PracticeTab({
               className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
               style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
             />
+          </div>
+
+          {/* App Owner Catalog Management */}
+          <div className="pt-5 border-t space-y-4" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {isOwnerUnlocked ? (
+                  <ShieldCheck className="w-5 h-5" style={{ color: 'var(--accent-leaf)' }} />
+                ) : (
+                  <Lock className="w-5 h-5" style={{ color: 'var(--accent-saffron)' }} />
+                )}
+                <div>
+                  <h3 className="font-bold text-sm">Quản Lý Danh Mục Quý Thầy (Dành cho Chủ App)</h3>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Chỉ Chủ App mới có quyền thêm/bớt bài giảng, gắn link và gửi tài liệu cho người dùng đọc.
+                  </p>
+                </div>
+              </div>
+              {isOwnerUnlocked && (
+                <button
+                  onClick={() => setIsOwnerUnlocked(false)}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  Khóa lại
+                </button>
+              )}
+            </div>
+
+            {!isOwnerUnlocked ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (pinInput.trim() === (progress.ownerPin || '2026')) {
+                    setIsOwnerUnlocked(true);
+                    setPinError(false);
+                    setPinInput('');
+                  } else {
+                    setPinError(true);
+                  }
+                }}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <input
+                  type="password"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="Nhập mã PIN Chủ App (mặc định: 2026)"
+                  className="flex-1 min-w-48 px-3.5 py-2 rounded-xl border text-sm outline-none"
+                  style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                  style={{ backgroundColor: 'var(--accent-saffron)' }}
+                >
+                  Mở khóa quản trị
+                </button>
+                {pinError && (
+                  <p className="w-full text-xs" style={{ color: 'var(--accent-warning)' }}>
+                    Mã PIN chưa đúng.
+                  </p>
+                )}
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!ttTeacherName.trim() || !ttTitle.trim() || !ttSummary.trim()) return;
+                    onAddTeacherTeaching({
+                      lessonId: ttLessonId,
+                      teacherName: ttTeacherName.trim(),
+                      title: ttTitle.trim(),
+                      level: ttLevel,
+                      summary: ttSummary.trim(),
+                      linkUrl: ttLinkUrl.trim() || undefined,
+                      linkLabel: ttLinkLabel.trim() || undefined,
+                      documentName: ttDocName.trim() || undefined,
+                      documentContent: ttDocContent.trim() || undefined,
+                    });
+                    setTtTeacherName('');
+                    setTtTitle('');
+                    setTtSummary('');
+                    setTtLinkUrl('');
+                    setTtLinkLabel('');
+                    setTtDocName('');
+                    setTtDocContent('');
+                  }}
+                  className="p-4 rounded-2xl border space-y-3"
+                  style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <p className="text-xs font-bold uppercase" style={{ color: 'var(--accent-leaf)' }}>
+                    + Thêm bài giảng mới của Quý Thầy
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <select
+                      value={ttLessonId}
+                      onChange={(e) => setTtLessonId(e.target.value)}
+                      className="px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      {SUTRA_LESSONS.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          Ngày {l.dayNumber}: {l.title}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={ttLevel}
+                      onChange={(e) => setTtLevel(e.target.value as CapacityLevel | 'all')}
+                      className="px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <option value="all">Mọi căn cơ</option>
+                      <option value="so-co">Sơ cơ</option>
+                      <option value="trung-cap">Trung cấp</option>
+                      <option value="nang-cao">Nâng cao</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={ttTeacherName}
+                      onChange={(e) => setTtTeacherName(e.target.value)}
+                      placeholder="Tên vị Thầy (vd: TT. Thích Pháp Hòa)"
+                      className="px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={ttTitle}
+                      onChange={(e) => setTtTitle(e.target.value)}
+                      placeholder="Tiêu đề bài giảng giải"
+                      className="px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                    />
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    required
+                    value={ttSummary}
+                    onChange={(e) => setTtSummary(e.target.value)}
+                    placeholder="Nội dung giảng giải tóm tắt của Thầy..."
+                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="url"
+                      value={ttLinkUrl}
+                      onChange={(e) => setTtLinkUrl(e.target.value)}
+                      placeholder="Gắn link bài giảng (https://...)"
+                      className="px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                    />
+                    <input
+                      type="text"
+                      value={ttLinkLabel}
+                      onChange={(e) => setTtLinkLabel(e.target.value)}
+                      placeholder="Nhãn link (vd: Nghe pháp thoại)"
+                      className="px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer" style={{ color: 'var(--accent-leaf)' }}>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Đính kèm tài liệu (.txt, .md, .pdf) hoặc dán văn bản bên dưới:</span>
+                      <input
+                        type="file"
+                        accept=".txt,.md,.pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setTtDocName(file.name);
+                          const reader = new FileReader();
+                          if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+                            reader.onload = () => setTtDocContent(String(reader.result || ''));
+                            reader.readAsDataURL(file);
+                          } else {
+                            reader.onload = () => setTtDocContent(String(reader.result || ''));
+                            reader.readAsText(file);
+                          }
+                        }}
+                      />
+                    </label>
+                    {ttDocName && (
+                      <p className="text-[11px]" style={{ color: 'var(--accent-saffron)' }}>
+                        Đã chọn tệp: {ttDocName}
+                      </p>
+                    )}
+                    <input
+                      type="text"
+                      value={ttDocName}
+                      onChange={(e) => setTtDocName(e.target.value)}
+                      placeholder="Tên tài liệu đính kèm (tùy chọn)"
+                      className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                    />
+                    {!ttDocContent.startsWith('data:') && (
+                      <textarea
+                        rows={2}
+                        value={ttDocContent}
+                        onChange={(e) => setTtDocContent(e.target.value)}
+                        placeholder="Hoặc dán trực tiếp nội dung tài liệu văn bản tại đây..."
+                        className="w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none"
+                        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                      />
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-leaf)' }}
+                  >
+                    Lưu vào Danh Mục Quý Thầy
+                  </button>
+                </form>
+
+                {/* Existing teachings list */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold">Danh mục hiện có ({allTeacherTeachings.length})</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const code = `import type { TeacherTeaching } from '../types/dharma';\n\nexport const DEFAULT_TEACHER_TEACHINGS: TeacherTeaching[] = ${JSON.stringify(
+                          allTeacherTeachings,
+                          null,
+                          2
+                        )};\n`;
+                        navigator.clipboard?.writeText(code);
+                        setCopiedExport(true);
+                        setTimeout(() => setCopiedExport(false), 2500);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-full border cursor-pointer"
+                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent-saffron)' }}
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{copiedExport ? 'Đã chép mã TS!' : 'Xuất mã để Push Git'}</span>
+                    </button>
+                  </div>
+
+                  {allTeacherTeachings.map((item) => {
+                    const lessonTitle = SUTRA_LESSONS.find((l) => l.id === item.lessonId)?.title || item.lessonId;
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-2xl border flex items-start justify-between gap-3 text-xs"
+                        style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold truncate">
+                            {item.teacherName} — {item.title}
+                          </p>
+                          <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                            {lessonTitle}
+                            {item.linkUrl ? ' · Có link' : ''}
+                            {item.documentName ? ` · Tài liệu: ${item.documentName}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => onRemoveTeacherTeaching(item.id)}
+                          className="p-1.5 rounded-lg cursor-pointer shrink-0"
+                          style={{ color: 'var(--accent-warning)' }}
+                          aria-label="Xóa bài giảng"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

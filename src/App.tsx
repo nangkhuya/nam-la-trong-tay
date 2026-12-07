@@ -24,6 +24,7 @@ const NAV_ITEMS: { id: TabId; label: string; icon: typeof Compass }[] = [
 export function App() {
   const {
     progress,
+    allTeacherTeachings,
     setCapacityLevel,
     toggleDarkMode,
     setFontSize,
@@ -31,6 +32,8 @@ export function App() {
     completeLessonAndLog,
     addJournalEntry,
     saveQuizScore,
+    addTeacherTeaching,
+    removeTeacherTeaching,
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<TabId>('today');
@@ -146,6 +149,7 @@ export function App() {
               capacityLevel={progress.capacityLevel}
               fontSize={progress.fontSize}
               isCompleted={progress.completedLessonIds.includes(selectedLesson.id)}
+              teacherTeachings={allTeacherTeachings.filter((t) => t.lessonId === selectedLesson.id)}
               onBack={() => setSelectedLesson(null)}
               onSelectTerm={setSelectedTerm}
               onCompleteLesson={completeLessonAndLog}
@@ -184,11 +188,14 @@ export function App() {
               {activeTab === 'practice' && (
                 <PracticeTab
                   progress={progress}
+                  allTeacherTeachings={allTeacherTeachings}
                   onAddJournal={addJournalEntry}
                   onSaveQuizScore={saveQuizScore}
                   onToggleDarkMode={toggleDarkMode}
                   onSetFontSize={setFontSize}
                   onSetGeminiApiKey={setGeminiApiKey}
+                  onAddTeacherTeaching={addTeacherTeaching}
+                  onRemoveTeacherTeaching={removeTeacherTeaching}
                 />
               )}
             </>

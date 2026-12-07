@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { CapacityLevel, JournalEntry, UserProgress } from '../types/dharma';
+import { DEFAULT_TEACHER_TEACHINGS } from '../data/teacherTeachings';
+import type { CapacityLevel, JournalEntry, TeacherTeaching, UserProgress } from '../types/dharma';
 
 const STORAGE_KEY = 'nam_la_trong_tay_v1';
 
@@ -25,6 +26,9 @@ const DEFAULT_PROGRESS: UserProgress = {
   fontSize: 'md',
   darkMode: false,
   geminiApiKey: '',
+  customTeacherTeachings: [],
+  removedTeacherTeachingIds: [],
+  ownerPin: '2026',
 };
 
 export function useAppState() {
@@ -140,8 +144,44 @@ export function useAppState() {
     }));
   };
 
+  const allTeacherTeachings: TeacherTeaching[] = [
+    ...DEFAULT_TEACHER_TEACHINGS.filter(
+      (t) => !(progress.removedTeacherTeachingIds || []).includes(t.id)
+    ),
+    ...(progress.customTeacherTeachings || []),
+  ];
+
+  const addTeacherTeaching = (item: Omit<TeacherTeaching, 'id'>) => {
+    const newItem: TeacherTeaching = {
+      ...item,
+      id: `tt-custom-${Date.now()}`,
+    };
+    setProgress((prev) => ({
+      ...prev,
+      customTeacherTeachings: [newItem, ...(prev.customTeacherTeachings || [])],
+    }));
+  };
+
+  const removeTeacherTeaching = (id: string) => {
+    setProgress((prev) => {
+      const isDefault = DEFAULT_TEACHER_TEACHINGS.some((d) => d.id === id);
+      return {
+        ...prev,
+        customTeacherTeachings: (prev.customTeacherTeachings || []).filter((t) => t.id !== id),
+        removedTeacherTeachingIds: isDefault
+          ? Array.from(new Set([...(prev.removedTeacherTeachingIds || []), id]))
+          : prev.removedTeacherTeachingIds || [],
+      };
+    });
+  };
+
+  const setOwnerPin = (ownerPin: string) => {
+    setProgress((prev) => ({ ...prev, ownerPin }));
+  };
+
   return {
     progress,
+    allTeacherTeachings,
     setCapacityLevel,
     toggleDarkMode,
     setFontSize,
@@ -149,5 +189,8 @@ export function useAppState() {
     completeLessonAndLog,
     addJournalEntry,
     saveQuizScore,
+    addTeacherTeaching,
+    removeTeacherTeaching,
+    setOwnerPin,
   };
 }

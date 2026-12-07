@@ -90,6 +90,19 @@ export interface SituationAdvice {
   relatedLessonId: string;
 }
 
+export interface TeacherTeaching {
+  id: string;
+  lessonId: string;
+  teacherName: string;
+  title: string;
+  level: CapacityLevel | 'all';
+  summary: string;
+  linkUrl?: string;
+  linkLabel?: string;
+  documentName?: string;
+  documentContent?: string;
+}
+
 export interface UserProgress {
   capacityLevel: CapacityLevel;
   completedLessonIds: string[];
@@ -102,4 +115,7 @@ export interface UserProgress {
   fontSize: 'sm' | 'md' | 'lg';
   darkMode: boolean;
   geminiApiKey?: string;
+  customTeacherTeachings?: TeacherTeaching[];
+  removedTeacherTeachingIds?: string[];
+  ownerPin?: string;
 }
