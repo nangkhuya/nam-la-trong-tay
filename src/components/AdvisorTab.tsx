@@ -27,6 +27,8 @@ interface ChatMessage {
   role: 'user' | 'teacher';
   text: string;
   relatedTerms?: string[];
+  citations?: string[];
+  sourceLabel?: string;
 }
 
 export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenLesson }: AdvisorTabProps) {
@@ -35,6 +37,8 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
   const [activeAdvice, setActiveAdvice] = useState<SituationAdvice>(SITUATION_PRESETS[0]);
   const [aiCustomAdvice, setAiCustomAdvice] = useState<string | null>(null);
   const [adviceSourceLabel, setAdviceSourceLabel] = useState<string>('');
+  const [adviceCitations, setAdviceCitations] = useState<string[]>([]);
+  const [notebookConvId, setNotebookConvId] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
 
   const [chatInput, setChatInput] = useState('');
@@ -47,19 +51,27 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
     },
   ]);
 
-  const queryNotebookOrGemini = async (prompt: string): Promise<{ text: string; source: string } | null> => {
-    // 1. Try Owner's connected Gemini Notebook Webhook / Bridge (e.g. notebooklm-py HTTP bridge)
+  const queryNotebookOrGemini = async (
+    prompt: string,
+    useConversationId?: string
+  ): Promise<{ text: string; source: string; citations?: string[]; conversationId?: string } | null> => {
+    // 1. Try Owner's connected Gemini Notebook Webhook / Bridge (e.g. bridge/notebook_bridge.py)
     if (notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim()) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8500);
       try {
         const res = await fetch(notebookConfig.webhookEndpoint.trim(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             question: prompt,
             notebookUrl: notebookConfig.notebookUrl || '',
             notebookName: notebookConfig.notebookName || '',
+            conversationId: useConversationId,
           }),
         });
+        clearTimeout(timer);
         if (res.ok) {
           const data = await res.json();
           const answer = data?.answer || data?.text || data?.reply || data?.response;
@@ -67,10 +79,13 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
             return {
               text: String(answer),
               source: `Phản hồi từ Gemini Notebook: ${notebookConfig.notebookName}`,
+              citations: Array.isArray(data?.citations) ? data.citations : undefined,
+              conversationId: data?.conversationId || useConversationId,
             };
           }
         }
       } catch {
+        clearTimeout(timer);
         // fallback below
       }
     }
@@ -126,6 +141,7 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
     setActiveAdvice(matched);
     setAiCustomAdvice(null);
     setAdviceSourceLabel('');
+    setAdviceCitations([]);
 
     const shouldCallRemote =
       Boolean(geminiApiKey?.trim()) ||
@@ -139,6 +155,7 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
       if (result) {
         setAiCustomAdvice(result.text);
         setAdviceSourceLabel(result.source);
+        setAdviceCitations(result.citations || []);
       }
       setLoading(false);
     }
@@ -154,6 +171,8 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
 
     const offline = matchQAOffline(query);
     let replyText = offline.answer;
+    let citations: string[] | undefined;
+    let sourceLabel: string | undefined;
 
     const shouldCallRemote =
       Boolean(geminiApiKey?.trim()) ||
@@ -161,9 +180,14 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
 
     if (shouldCallRemote) {
       setLoading(true);
-      const result = await queryNotebookOrGemini(query);
+      const result = await queryNotebookOrGemini(query, notebookConvId);
       if (result) {
-        replyText = `[${result.source}]\n\n${result.text}`;
+        replyText = result.text;
+        citations = result.citations;
+        sourceLabel = result.source;
+        if (result.conversationId) {
+          setNotebookConvId(result.conversationId);
+        }
       }
       setLoading(false);
     }
@@ -173,6 +197,8 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
       role: 'teacher',
       text: replyText,
       relatedTerms: offline.relatedTerms,
+      citations,
+      sourceLabel,
     };
     setMessages((prev) => [...prev, teacherMsg]);
   };
@@ -334,6 +360,11 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
                 <span>{adviceSourceLabel || 'Lời Thầy Tư Vấn Riêng Cho Tình Huống Của Bạn'}</span>
               </div>
               <p className="text-sm whitespace-pre-line leading-relaxed">{aiCustomAdvice}</p>
+              {adviceCitations.length > 0 && (
+                <div className="pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                  <strong>Nguồn tham chiếu trong Notebook:</strong> {adviceCitations.join(' · ')}
+                </div>
+              )}
             </div>
           )}
 
@@ -485,7 +516,17 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
                     color: msg.role === 'user' ? '#ffffff' : 'var(--text-primary)',
                   }}
                 >
+                  {msg.sourceLabel && (
+                    <p className="text-[11px] font-bold mb-1.5" style={{ color: 'var(--accent-saffron)' }}>
+                      {msg.sourceLabel}
+                    </p>
+                  )}
                   {msg.text}
+                  {msg.citations && msg.citations.length > 0 && (
+                    <p className="text-[11px] mt-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                      Nguồn Notebook: {msg.citations.join(' · ')}
+                    </p>
+                  )}
                 </div>
 
                 {msg.relatedTerms && msg.relatedTerms.length > 0 && (

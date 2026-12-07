@@ -30,6 +30,7 @@ jobs:
       - name: Build PWA
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_NOTEBOOK_BRIDGE_URL: ${{ vars.VITE_NOTEBOOK_BRIDGE_URL }}
         run: npm run build
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

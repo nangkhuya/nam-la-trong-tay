@@ -30,10 +30,10 @@ const DEFAULT_PROGRESS: UserProgress = {
   removedTeacherTeachingIds: [],
   ownerPin: '2026',
   notebookConfig: {
-    enabled: false,
-    notebookName: 'Notebook Phật Pháp Ứng Dụng',
-    notebookUrl: '',
-    webhookEndpoint: '',
+    enabled: true,
+    notebookName: 'Nắm Lá Trong Tay — Gemini Notebook',
+    notebookUrl: 'https://notebook.google.com/notebook/f1aa0418-6798-4057-8847-3cdd46cc004a?pli=1&authuser=2',
+    webhookEndpoint: import.meta.env.VITE_NOTEBOOK_BRIDGE_URL || '',
     groundedContext: '',
   },
 };
