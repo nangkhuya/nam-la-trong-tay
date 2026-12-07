@@ -19,7 +19,14 @@ import {
 import { useState } from 'react';
 import { SUTRA_LESSONS } from '../data/lessons';
 import { QUIZ_QUESTIONS } from '../data/quizzes';
-import type { CapacityLevel, JournalEntry, TeacherTeaching, UserProgress } from '../types/dharma';
+import type {
+  CapacityLevel,
+  JournalEntry,
+  NotebookConfig,
+  NotebookResponseLength,
+  TeacherTeaching,
+  UserProgress,
+} from '../types/dharma';
 
 interface PracticeTabProps {
   progress: UserProgress;
@@ -31,7 +38,7 @@ interface PracticeTabProps {
   onSetGeminiApiKey: (key: string) => void;
   onAddTeacherTeaching: (item: Omit<TeacherTeaching, 'id'>) => void;
   onRemoveTeacherTeaching: (id: string) => void;
-  onSetNotebookConfig: (cfg: NonNullable<UserProgress['notebookConfig']>) => void;
+  onSetNotebookConfig: (cfg: NotebookConfig) => void;
 }
 
 export function PracticeTab({
@@ -62,6 +69,14 @@ export function PracticeTab({
   const [ttDocName, setTtDocName] = useState('');
   const [ttDocContent, setTtDocContent] = useState('');
   const [copiedExport, setCopiedExport] = useState(false);
+
+  // Add Notebook form state
+  const [nbName, setNbName] = useState('');
+  const [nbUrl, setNbUrl] = useState('');
+  const [nbEndpoint, setNbEndpoint] = useState('');
+  const [nbLength, setNbLength] = useState<NotebookResponseLength | 'default'>('default');
+  const [nbInstruction, setNbInstruction] = useState('');
+  const [nbContext, setNbContext] = useState('');
 
   // Journal form state
   const [showForm, setShowForm] = useState(false);
@@ -798,101 +813,279 @@ export function PracticeTab({
                   })}
                 </div>
 
-                {/* Gemini Notebook Connection (Owner Only) */}
-                <div
-                  className="p-4 rounded-2xl border space-y-3"
-                  style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase" style={{ color: 'var(--accent-saffron)' }}>
-                      Kết nối Gemini Notebook cho mục Tư Vấn Tình Huống
-                    </p>
-                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(progress.notebookConfig?.enabled)}
-                        onChange={(e) =>
-                          onSetNotebookConfig({
-                            notebookName: progress.notebookConfig?.notebookName || 'Notebook Phật Pháp Ứng Dụng',
-                            notebookUrl: progress.notebookConfig?.notebookUrl || '',
-                            webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
-                            groundedContext: progress.notebookConfig?.groundedContext || '',
-                            enabled: e.target.checked,
-                          })
-                        }
-                      />
-                      <span>Bật kết nối</span>
-                    </label>
-                  </div>
+                {/* Multi-Notebook & Response Tuning (Owner Only) */}
+                {(() => {
+                  const nbCfg: NotebookConfig = progress.notebookConfig || {
+                    enabled: true,
+                    activeNotebookId: '',
+                    defaultResponseLength: 'vua',
+                    defaultInstruction: '',
+                    notebooks: [],
+                  };
 
-                  <input
-                    type="text"
-                    value={progress.notebookConfig?.notebookName || ''}
-                    onChange={(e) =>
-                      onSetNotebookConfig({
-                        enabled: Boolean(progress.notebookConfig?.enabled),
-                        notebookName: e.target.value,
-                        notebookUrl: progress.notebookConfig?.notebookUrl || '',
-                        webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
-                        groundedContext: progress.notebookConfig?.groundedContext || '',
-                      })
-                    }
-                    placeholder="Tên Notebook (vd: Kho Kinh & Pháp Thoại Ứng Dụng)"
-                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
-                  />
+                  const handleAddNotebook = (e: React.FormEvent) => {
+                    e.preventDefault();
+                    if (!nbName.trim() || !nbUrl.trim()) return;
+                    const newId = `nb-${Date.now()}`;
+                    const newItem = {
+                      id: newId,
+                      name: nbName.trim(),
+                      notebookUrl: nbUrl.trim(),
+                      webhookEndpoint:
+                        nbEndpoint.trim() || nbCfg.notebooks[0]?.webhookEndpoint || '',
+                      groundedContext: nbContext.trim() || '',
+                      responseLength: nbLength === 'default' ? undefined : nbLength,
+                      instruction: nbInstruction.trim() || undefined,
+                    };
+                    onSetNotebookConfig({
+                      ...nbCfg,
+                      activeNotebookId: nbCfg.activeNotebookId || newId,
+                      notebooks: [...nbCfg.notebooks, newItem],
+                    });
+                    setNbName('');
+                    setNbUrl('');
+                    setNbEndpoint('');
+                    setNbLength('default');
+                    setNbInstruction('');
+                    setNbContext('');
+                  };
 
-                  <input
-                    type="url"
-                    value={progress.notebookConfig?.notebookUrl || ''}
-                    onChange={(e) =>
-                      onSetNotebookConfig({
-                        enabled: Boolean(progress.notebookConfig?.enabled),
-                        notebookName: progress.notebookConfig?.notebookName || '',
-                        notebookUrl: e.target.value,
-                        webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
-                        groundedContext: progress.notebookConfig?.groundedContext || '',
-                      })
-                    }
-                    placeholder="Link NotebookLM chia sẻ (https://notebooklm.google.com/notebook/...)"
-                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
-                  />
+                  return (
+                    <div
+                      className="p-4 rounded-2xl border space-y-4"
+                      style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold uppercase" style={{ color: 'var(--accent-saffron)' }}>
+                          Quản Lý Gemini Notebook &amp; Tùy Chỉnh Phản Hồi
+                        </p>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={nbCfg.enabled}
+                            onChange={(e) =>
+                              onSetNotebookConfig({ ...nbCfg, enabled: e.target.checked })
+                            }
+                          />
+                          <span>Bật kết nối</span>
+                        </label>
+                      </div>
 
-                  <input
-                    type="url"
-                    value={progress.notebookConfig?.webhookEndpoint || ''}
-                    onChange={(e) =>
-                      onSetNotebookConfig({
-                        enabled: Boolean(progress.notebookConfig?.enabled),
-                        notebookName: progress.notebookConfig?.notebookName || '',
-                        notebookUrl: progress.notebookConfig?.notebookUrl || '',
-                        webhookEndpoint: e.target.value,
-                        groundedContext: progress.notebookConfig?.groundedContext || '',
-                      })
-                    }
-                    placeholder="Endpoint cầu nối NotebookLM (POST { question } -> { answer })"
-                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
-                  />
+                      {/* Response length & Instruction tuning */}
+                      <div className="space-y-2.5 p-3 rounded-xl border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}>
+                        <p className="text-xs font-bold" style={{ color: 'var(--accent-leaf)' }}>
+                          Độ dài &amp; Instruction mặc định cho câu phản hồi
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {(
+                            [
+                              { id: 'ngan', label: 'Ngắn gọn (3–5 câu)' },
+                              { id: 'vua', label: 'Vừa phải (2–3 đoạn)' },
+                              { id: 'chi-tiet', label: 'Chi tiết (Sâu sắc)' },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                onSetNotebookConfig({ ...nbCfg, defaultResponseLength: opt.id })
+                              }
+                              className="px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer"
+                              style={{
+                                backgroundColor:
+                                  nbCfg.defaultResponseLength === opt.id
+                                    ? 'var(--accent-saffron)'
+                                    : 'var(--bg-card-muted)',
+                                borderColor:
+                                  nbCfg.defaultResponseLength === opt.id
+                                    ? 'var(--accent-saffron)'
+                                    : 'var(--border-subtle)',
+                                color:
+                                  nbCfg.defaultResponseLength === opt.id
+                                    ? '#ffffff'
+                                    : 'var(--text-secondary)',
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
 
-                  <textarea
-                    rows={3}
-                    value={progress.notebookConfig?.groundedContext || ''}
-                    onChange={(e) =>
-                      onSetNotebookConfig({
-                        enabled: Boolean(progress.notebookConfig?.enabled),
-                        notebookName: progress.notebookConfig?.notebookName || '',
-                        notebookUrl: progress.notebookConfig?.notebookUrl || '',
-                        webhookEndpoint: progress.notebookConfig?.webhookEndpoint || '',
-                        groundedContext: e.target.value,
-                      })
-                    }
-                    placeholder="Hoặc dán tóm tắt / tri thức xuất từ Gemini Notebook tại đây để AI trả lời bám sát Notebook..."
-                    className="w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none"
-                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
-                  />
-                </div>
+                        <textarea
+                          rows={3}
+                          value={nbCfg.defaultInstruction}
+                          onChange={(e) =>
+                            onSetNotebookConfig({ ...nbCfg, defaultInstruction: e.target.value })
+                          }
+                          placeholder="Instruction định hướng phong cách phản hồi của Notebook cho app Nắm Lá Trong Tay..."
+                          className="w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none"
+                          style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                        />
+                      </div>
+
+                      {/* List of Notebooks */}
+                      <div className="space-y-2">
+                        <p className="text-xs font-bold">
+                          Danh sách Notebook đã kết nối ({nbCfg.notebooks.length})
+                        </p>
+                        {nbCfg.notebooks.map((nb) => {
+                          const isActive = nb.id === nbCfg.activeNotebookId;
+                          return (
+                            <div
+                              key={nb.id}
+                              className="p-3 rounded-xl border space-y-2 text-xs"
+                              style={{
+                                backgroundColor: 'var(--bg-card)',
+                                borderColor: isActive ? 'var(--accent-leaf)' : 'var(--border-subtle)',
+                              }}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-bold truncate">{nb.name}</p>
+                                  <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                                    {nb.notebookUrl}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onSetNotebookConfig({ ...nbCfg, activeNotebookId: nb.id })
+                                    }
+                                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+                                    style={{
+                                      backgroundColor: isActive
+                                        ? 'var(--accent-leaf)'
+                                        : 'var(--bg-card-muted)',
+                                      color: isActive ? '#ffffff' : 'var(--text-secondary)',
+                                    }}
+                                  >
+                                    {isActive ? 'Đang chọn' : 'Chọn dùng'}
+                                  </button>
+                                  {nbCfg.notebooks.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const remaining = nbCfg.notebooks.filter((x) => x.id !== nb.id);
+                                        onSetNotebookConfig({
+                                          ...nbCfg,
+                                          notebooks: remaining,
+                                          activeNotebookId:
+                                            nbCfg.activeNotebookId === nb.id
+                                              ? remaining[0]?.id || ''
+                                              : nbCfg.activeNotebookId,
+                                        });
+                                      }}
+                                      className="p-1 rounded-lg cursor-pointer"
+                                      style={{ color: 'var(--accent-warning)' }}
+                                      aria-label="Xóa Notebook"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <input
+                                type="url"
+                                value={nb.webhookEndpoint || ''}
+                                onChange={(e) => {
+                                  const updated = nbCfg.notebooks.map((x) =>
+                                    x.id === nb.id ? { ...x, webhookEndpoint: e.target.value } : x
+                                  );
+                                  onSetNotebookConfig({ ...nbCfg, notebooks: updated });
+                                }}
+                                placeholder="Endpoint cầu nối (vd: http://localhost:8787/api/notebook/ask)"
+                                className="w-full px-2.5 py-1.5 rounded-lg border text-[11px] outline-none"
+                                style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Add New Notebook Form */}
+                      <form
+                        onSubmit={handleAddNotebook}
+                        className="p-3 rounded-xl border space-y-2.5"
+                        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                      >
+                        <p className="text-xs font-bold" style={{ color: 'var(--accent-leaf)' }}>
+                          + Thêm Notebook mới
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            required
+                            value={nbName}
+                            onChange={(e) => setNbName(e.target.value)}
+                            placeholder="Tên Notebook mới"
+                            className="px-3 py-2 rounded-xl border text-xs outline-none"
+                            style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                          />
+                          <select
+                            value={nbLength}
+                            onChange={(e) =>
+                              setNbLength(e.target.value as NotebookResponseLength | 'default')
+                            }
+                            className="px-3 py-2 rounded-xl border text-xs outline-none"
+                            style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                          >
+                            <option value="default">Độ dài: Theo mặc định</option>
+                            <option value="ngan">Độ dài: Ngắn gọn (3–5 câu)</option>
+                            <option value="vua">Độ dài: Vừa phải (2–3 đoạn)</option>
+                            <option value="chi-tiet">Độ dài: Chi tiết (Sâu sắc)</option>
+                          </select>
+                        </div>
+
+                        <input
+                          type="url"
+                          required
+                          value={nbUrl}
+                          onChange={(e) => setNbUrl(e.target.value)}
+                          placeholder="Link NotebookLM (https://notebooklm.google.com/notebook/...)"
+                          className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                          style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                        />
+
+                        <input
+                          type="url"
+                          value={nbEndpoint}
+                          onChange={(e) => setNbEndpoint(e.target.value)}
+                          placeholder="Endpoint cầu nối (bỏ trống sẽ dùng cầu nối mặc định)"
+                          className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                          style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                        />
+
+                        <textarea
+                          rows={2}
+                          value={nbInstruction}
+                          onChange={(e) => setNbInstruction(e.target.value)}
+                          placeholder="Instruction riêng cho Notebook này (bỏ trống sẽ dùng mặc định)..."
+                          className="w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none"
+                          style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                        />
+
+                        <textarea
+                          rows={2}
+                          value={nbContext}
+                          onChange={(e) => setNbContext(e.target.value)}
+                          placeholder="Tri thức tóm tắt từ Notebook (tùy chọn cho chế độ Gemini API)..."
+                          className="w-full px-3 py-2 rounded-xl border text-xs outline-none resize-none"
+                          style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+                        />
+
+                        <button
+                          type="submit"
+                          className="w-full py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                          style={{ backgroundColor: 'var(--accent-saffron)' }}
+                        >
+                          Thêm Notebook vào danh sách
+                        </button>
+                      </form>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

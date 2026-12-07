@@ -13,11 +13,12 @@ import { useState } from 'react';
 import { QA_TOPICS, SITUATION_PRESETS, matchQAOffline, matchSituationOffline } from '../data/advisor';
 import { DICTIONARY_TERMS } from '../data/dictionary';
 import { SUTRA_LESSONS } from '../data/lessons';
-import type { DictionaryTerm, SituationAdvice, SutraLesson, UserProgress } from '../types/dharma';
+import type { DictionaryTerm, NotebookConfig, SituationAdvice, SutraLesson } from '../types/dharma';
 
 interface AdvisorTabProps {
   geminiApiKey?: string;
-  notebookConfig?: UserProgress['notebookConfig'];
+  notebookConfig?: NotebookConfig;
+  onSelectActiveNotebook?: (id: string) => void;
   onSelectTerm: (term: DictionaryTerm) => void;
   onOpenLesson: (lesson: SutraLesson) => void;
 }
@@ -31,7 +32,13 @@ interface ChatMessage {
   sourceLabel?: string;
 }
 
-export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenLesson }: AdvisorTabProps) {
+export function AdvisorTab({
+  geminiApiKey,
+  notebookConfig,
+  onSelectActiveNotebook,
+  onSelectTerm,
+  onOpenLesson,
+}: AdvisorTabProps) {
   const [mode, setMode] = useState<'situation' | 'chat'>('situation');
   const [situationInput, setSituationInput] = useState('');
   const [activeAdvice, setActiveAdvice] = useState<SituationAdvice>(SITUATION_PRESETS[0]);
@@ -51,24 +58,33 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
     },
   ]);
 
+  const notebooks = notebookConfig?.notebooks || [];
+  const activeNotebook =
+    notebooks.find((n) => n.id === notebookConfig?.activeNotebookId) || notebooks[0];
+  const effectiveLength = activeNotebook?.responseLength || notebookConfig?.defaultResponseLength || 'vua';
+  const effectiveInstruction =
+    activeNotebook?.instruction?.trim() || notebookConfig?.defaultInstruction?.trim() || '';
+
   const queryNotebookOrGemini = async (
     prompt: string,
     useConversationId?: string
   ): Promise<{ text: string; source: string; citations?: string[]; conversationId?: string } | null> => {
     // 1. Try Owner's connected Gemini Notebook Webhook / Bridge (e.g. bridge/notebook_bridge.py)
-    if (notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim()) {
+    if (notebookConfig?.enabled && activeNotebook?.webhookEndpoint?.trim()) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 30000);
       try {
-        const res = await fetch(notebookConfig.webhookEndpoint.trim(), {
+        const res = await fetch(activeNotebook.webhookEndpoint.trim(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
             question: prompt,
-            notebookUrl: notebookConfig.notebookUrl || '',
-            notebookName: notebookConfig.notebookName || '',
+            notebookUrl: activeNotebook.notebookUrl || '',
+            notebookName: activeNotebook.name || '',
             conversationId: useConversationId,
+            responseLength: effectiveLength,
+            instruction: effectiveInstruction,
           }),
         });
         clearTimeout(timer);
@@ -78,7 +94,7 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
           if (answer) {
             return {
               text: String(answer),
-              source: `Phản hồi từ Gemini Notebook: ${notebookConfig.notebookName}`,
+              source: `Phản hồi từ Gemini Notebook: ${activeNotebook.name}`,
               citations: Array.isArray(data?.citations) ? data.citations : undefined,
               conversationId: data?.conversationId || useConversationId,
             };
@@ -93,9 +109,15 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
     // 2. Try Gemini API grounded on Owner's Notebook context (if configured)
     if (!geminiApiKey?.trim()) return null;
     try {
+      const lengthGuide =
+        effectiveLength === 'ngan'
+          ? 'Trả lời ngắn gọn trong 3-5 câu hoặc 3 ý chính.'
+          : effectiveLength === 'chi-tiet'
+            ? 'Trả lời chi tiết, phân tích sâu và có các bước thực hành cụ thể.'
+            : 'Trả lời vừa phải (2-3 đoạn ngắn), rõ ràng và dễ ứng dụng.';
       const notebookGrounding =
-        notebookConfig?.enabled && notebookConfig.groundedContext?.trim()
-          ? `\n\nHãy ưu tiên trả lời dựa trên tài liệu từ Gemini Notebook "${notebookConfig.notebookName}" sau đây:\n"""\n${notebookConfig.groundedContext.trim()}\n"""`
+        notebookConfig?.enabled && activeNotebook?.groundedContext?.trim()
+          ? `\n\nHãy ưu tiên trả lời dựa trên tài liệu từ Gemini Notebook "${activeNotebook.name}" sau đây:\n"""\n${activeNotebook.groundedContext.trim()}\n"""`
           : '';
 
       const res = await fetch(
@@ -108,7 +130,7 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
               parts: [
                 {
                   text:
-                    'Bạn là một vị Thầy giảng Phật pháp từ bi, trí tuệ, gần gũi, thực tế (tinh thần Kinh Rừng Sīsapā / Siṃsapā - Nắm Lá Trong Tay). Hãy trả lời bằng tiếng Việt ấm áp, súc tích, tránh giáo điều khô khan, luôn gắn giáo lý với thực hành đời sống và nhắc nhở tránh hiểu lầm sai lệch.' +
+                    `${effectiveInstruction || 'Bạn là một vị Thầy giảng Phật pháp từ bi, trí tuệ, gần gũi, thực tế (tinh thần Kinh Rừng Sīsapā / Siṃsapā - Nắm Lá Trong Tay).'} ${lengthGuide}` +
                     notebookGrounding,
                 },
               ],
@@ -124,8 +146,8 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
       return {
         text,
         source:
-          notebookConfig?.enabled && notebookConfig.groundedContext?.trim()
-            ? `Phản hồi từ tri thức Notebook: ${notebookConfig.notebookName}`
+          notebookConfig?.enabled && activeNotebook?.groundedContext?.trim()
+            ? `Phản hồi từ tri thức Notebook: ${activeNotebook.name}`
             : 'Phản hồi từ Trợ lý AI Phật Pháp',
       };
     } catch {
@@ -145,7 +167,7 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
 
     const shouldCallRemote =
       Boolean(geminiApiKey?.trim()) ||
-      Boolean(notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim());
+      Boolean(notebookConfig?.enabled && activeNotebook?.webhookEndpoint?.trim());
 
     if (shouldCallRemote) {
       setLoading(true);
@@ -176,7 +198,7 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
 
     const shouldCallRemote =
       Boolean(geminiApiKey?.trim()) ||
-      Boolean(notebookConfig?.enabled && notebookConfig.webhookEndpoint?.trim());
+      Boolean(notebookConfig?.enabled && activeNotebook?.webhookEndpoint?.trim());
 
     if (shouldCallRemote) {
       setLoading(true);
@@ -213,29 +235,56 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
           Soi chiếu vấn đề đời sống dưới góc nhìn Chánh Pháp, hoặc hỏi đáp giáo lý như có Thầy bên cạnh.
         </p>
 
-        {notebookConfig?.enabled && (
+        {notebookConfig?.enabled && activeNotebook && (
           <div
-            className="mt-3 p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+            className="mt-3 p-3 rounded-2xl border space-y-2 text-xs"
             style={{
               backgroundColor: 'var(--accent-leaf-soft)',
               borderColor: 'var(--accent-leaf)',
               color: 'var(--accent-leaf)',
             }}
           >
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <NotebookTabs className="w-4 h-4" />
-              Đã kết nối Gemini Notebook: {notebookConfig.notebookName}
-            </span>
-            {notebookConfig.notebookUrl && (
-              <a
-                href={notebookConfig.notebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 underline font-semibold"
-              >
-                <span>Mở Notebook</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <NotebookTabs className="w-4 h-4" />
+                Đã kết nối Gemini Notebook: {activeNotebook.name}
+              </span>
+              {activeNotebook.notebookUrl && (
+                <a
+                  href={activeNotebook.notebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline font-semibold"
+                >
+                  <span>Mở Notebook</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+
+            {notebooks.length > 1 && onSelectActiveNotebook && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {notebooks.map((nb) => {
+                  const active = nb.id === activeNotebook.id;
+                  return (
+                    <button
+                      key={nb.id}
+                      onClick={() => {
+                        onSelectActiveNotebook(nb.id);
+                        setNotebookConvId(undefined);
+                      }}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition"
+                      style={{
+                        backgroundColor: active ? 'var(--accent-leaf)' : 'var(--bg-card)',
+                        borderColor: 'var(--accent-leaf)',
+                        color: active ? '#ffffff' : 'var(--accent-leaf)',
+                      }}
+                    >
+                      {nb.name}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
@@ -301,8 +350,8 @@ export function AdvisorTab({ geminiApiKey, notebookConfig, onSelectTerm, onOpenL
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                {notebookConfig?.enabled && notebookConfig.webhookEndpoint
-                  ? `Đang nối Gemini Notebook: ${notebookConfig.notebookName}`
+                {notebookConfig?.enabled && activeNotebook?.webhookEndpoint
+                  ? `Đang nối Gemini Notebook: ${activeNotebook.name}`
                   : geminiApiKey
                     ? 'Đang bật AI Gemini hỗ trợ sâu'
                     : 'Hoạt động ngoại tuyến tức thì (Chủ App có thể nối Gemini Notebook trong Cài đặt)'}

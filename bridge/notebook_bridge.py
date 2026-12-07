@@ -31,6 +31,15 @@ class AskRequest(BaseModel):
     notebookUrl: Optional[str] = None
     notebookName: Optional[str] = None
     conversationId: Optional[str] = None
+    responseLength: Optional[str] = "vua"
+    instruction: Optional[str] = None
+
+
+LENGTH_DIRECTIVES = {
+    "ngan": "Trả lời ngắn gọn, cô đọng trong khoảng 3-5 câu hoặc 3 gạch đầu dòng dễ nhớ.",
+    "vua": "Trả lời vừa phải (khoảng 2-3 đoạn ngắn), rõ ràng, có ví dụ ứng dụng đời sống.",
+    "chi-tiet": "Trả lời chi tiết, phân tích sâu gốc rễ tâm lý, dẫn chứng kinh điển và các bước thực hành cụ thể.",
+}
 
 
 def extract_notebook_id(notebook_url: Optional[str]) -> str:
@@ -56,7 +65,22 @@ async def ask_notebook(req: AskRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Câu hỏi không được để trống.")
 
     notebook_id = extract_notebook_id(req.notebookUrl)
-    cache_key = (notebook_id, question.lower())
+    length_key = (req.responseLength or "vua").strip().lower()
+    instruction_text = (req.instruction or "").strip()
+    cache_key = (notebook_id, f"{length_key}|{instruction_text}|{question.lower()}")
+
+    # Build guided prompt for NotebookLM
+    guidance_parts = []
+    if instruction_text:
+        guidance_parts.append(f"Hướng dẫn: {instruction_text}")
+    if length_key in LENGTH_DIRECTIVES:
+        guidance_parts.append(f"Độ dài: {LENGTH_DIRECTIVES[length_key]}")
+
+    effective_question = (
+        f"[{' | '.join(guidance_parts)}]\n\nCâu hỏi của người học: {question}"
+        if guidance_parts
+        else question
+    )
 
     # Return cached response for stateless identical queries
     if not req.conversationId and cache_key in _response_cache:
@@ -76,7 +100,7 @@ async def ask_notebook(req: AskRequest) -> dict[str, Any]:
         async with await NotebookLMClient.from_storage() as client:
             result = await client.chat.ask(
                 notebook_id,
-                question,
+                effective_question,
                 conversation_id=req.conversationId,
             )
 

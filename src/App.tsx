@@ -35,6 +35,7 @@ export function App() {
     addTeacherTeaching,
     removeTeacherTeaching,
     setNotebookConfig,
+    setActiveNotebookId,
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<TabId>('today');
@@ -176,6 +177,7 @@ export function App() {
                 <AdvisorTab
                   geminiApiKey={progress.geminiApiKey}
                   notebookConfig={progress.notebookConfig}
+                  onSelectActiveNotebook={setActiveNotebookId}
                   onSelectTerm={setSelectedTerm}
                   onOpenLesson={handleOpenLesson}
                 />

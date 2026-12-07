@@ -103,6 +103,26 @@ export interface TeacherTeaching {
   documentContent?: string;
 }
 
+export type NotebookResponseLength = 'ngan' | 'vua' | 'chi-tiet';
+
+export interface NotebookItem {
+  id: string;
+  name: string;
+  notebookUrl: string;
+  webhookEndpoint?: string;
+  groundedContext?: string;
+  responseLength?: NotebookResponseLength;
+  instruction?: string;
+}
+
+export interface NotebookConfig {
+  enabled: boolean;
+  activeNotebookId: string;
+  notebooks: NotebookItem[];
+  defaultResponseLength: NotebookResponseLength;
+  defaultInstruction: string;
+}
+
 export interface UserProgress {
   capacityLevel: CapacityLevel;
   completedLessonIds: string[];
@@ -118,11 +138,5 @@ export interface UserProgress {
   customTeacherTeachings?: TeacherTeaching[];
   removedTeacherTeachingIds?: string[];
   ownerPin?: string;
-  notebookConfig?: {
-    enabled: boolean;
-    notebookName: string;
-    notebookUrl?: string;
-    webhookEndpoint?: string;
-    groundedContext?: string;
-  };
+  notebookConfig?: NotebookConfig;
 }

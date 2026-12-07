@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_TEACHER_TEACHINGS } from '../data/teacherTeachings';
-import type { CapacityLevel, JournalEntry, TeacherTeaching, UserProgress } from '../types/dharma';
+import type { CapacityLevel, JournalEntry, NotebookConfig, TeacherTeaching, UserProgress } from '../types/dharma';
 
 const STORAGE_KEY = 'nam_la_trong_tay_v1';
 
@@ -31,10 +31,19 @@ const DEFAULT_PROGRESS: UserProgress = {
   ownerPin: '2026',
   notebookConfig: {
     enabled: true,
-    notebookName: 'Nắm Lá Trong Tay — Gemini Notebook',
-    notebookUrl: 'https://notebook.google.com/notebook/f1aa0418-6798-4057-8847-3cdd46cc004a?pli=1&authuser=2',
-    webhookEndpoint: import.meta.env.VITE_NOTEBOOK_BRIDGE_URL || '',
-    groundedContext: '',
+    activeNotebookId: 'nb-default-1',
+    defaultResponseLength: 'vua',
+    defaultInstruction:
+      'Đóng vai vị Thầy từ bi, trí tuệ trong app Nắm Lá Trong Tay: giải thích rõ ràng, gần gũi, dễ ứng dụng vào đời sống hằng ngày và nhắc tránh hiểu lầm tu tập sai.',
+    notebooks: [
+      {
+        id: 'nb-default-1',
+        name: 'Nắm Lá Trong Tay — Gemini Notebook',
+        notebookUrl: 'https://notebook.google.com/notebook/f1aa0418-6798-4057-8847-3cdd46cc004a?pli=1&authuser=2',
+        webhookEndpoint: import.meta.env.VITE_NOTEBOOK_BRIDGE_URL || '',
+        groundedContext: '',
+      },
+    ],
   },
 };
 
@@ -43,7 +52,26 @@ export function useAppState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        return { ...DEFAULT_PROGRESS, ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw);
+        const merged = { ...DEFAULT_PROGRESS, ...parsed };
+        // Migrate legacy single-notebook shape to notebooks[] array
+        if (parsed.notebookConfig && !Array.isArray(parsed.notebookConfig.notebooks)) {
+          const legacy = parsed.notebookConfig;
+          merged.notebookConfig = {
+            ...DEFAULT_PROGRESS.notebookConfig!,
+            enabled: Boolean(legacy.enabled),
+            notebooks: [
+              {
+                id: 'nb-default-1',
+                name: legacy.notebookName || DEFAULT_PROGRESS.notebookConfig!.notebooks[0].name,
+                notebookUrl: legacy.notebookUrl || DEFAULT_PROGRESS.notebookConfig!.notebooks[0].notebookUrl,
+                webhookEndpoint: legacy.webhookEndpoint || '',
+                groundedContext: legacy.groundedContext || '',
+              },
+            ],
+          };
+        }
+        return merged;
       }
     } catch {
       // ignore storage errors
@@ -186,8 +214,17 @@ export function useAppState() {
     setProgress((prev) => ({ ...prev, ownerPin }));
   };
 
-  const setNotebookConfig = (notebookConfig: NonNullable<UserProgress['notebookConfig']>) => {
+  const setNotebookConfig = (notebookConfig: NotebookConfig) => {
     setProgress((prev) => ({ ...prev, notebookConfig }));
+  };
+
+  const setActiveNotebookId = (activeNotebookId: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      notebookConfig: prev.notebookConfig
+        ? { ...prev.notebookConfig, activeNotebookId }
+        : DEFAULT_PROGRESS.notebookConfig,
+    }));
   };
 
   return {
@@ -204,5 +241,6 @@ export function useAppState() {
     removeTeacherTeaching,
     setOwnerPin,
     setNotebookConfig,
+    setActiveNotebookId,
   };
 }
