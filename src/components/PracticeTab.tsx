@@ -523,9 +523,12 @@ export function PracticeTab({
                   <Lock className="w-5 h-5" style={{ color: 'var(--accent-saffron)' }} />
                 )}
                 <div>
-                  <h3 className="font-bold text-sm">Quản Lý Danh Mục Quý Thầy (Dành cho Chủ App)</h3>
+                  <h3 className="font-bold text-sm">Quản Lý Danh Mục Bài giảng Quý Thầy Cô*</h3>
                   <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                     Chỉ Chủ App mới có quyền thêm/bớt bài giảng, gắn link và gửi tài liệu cho người dùng đọc.
+                  </p>
+                  <p className="text-[11px] italic mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    * Mục này do Chủ App và Quản trị viên đăng bài.
                   </p>
                 </div>
               </div>
@@ -558,7 +561,7 @@ export function PracticeTab({
                   type="password"
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="Nhập mã PIN Chủ App (mặc định: 2026)"
+                  placeholder="Nhập mã PIN"
                   className="flex-1 min-w-48 px-3.5 py-2 rounded-xl border text-sm outline-none"
                   style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
                 />
