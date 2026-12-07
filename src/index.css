@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #faf7f2;
+  --bg-secondary: #f2ece1;
+  --bg-card: #ffffff;
+  --bg-card-muted: #f7f3eb;
+  --text-primary: #2c221e;
+  --text-secondary: #5c4f47;
+  --text-muted: #8a7b70;
+  --accent-saffron: #b86b23;
+  --accent-saffron-soft: #f6e7d4;
+  --accent-leaf: #3f6148;
+  --accent-leaf-soft: #e4ede6;
+  --accent-warning: #a94438;
+  --accent-warning-soft: #fbeae7;
+  --border-subtle: #e7dfd3;
+  --shadow-card: 0 4px 20px -4px rgba(44, 34, 30, 0.06);
+}
+
+.dark {
+  --bg-primary: #171412;
+  --bg-secondary: #211c19;
+  --bg-card: #25201c;
+  --bg-card-muted: #2d2722;
+  --text-primary: #f2ebe1;
+  --text-secondary: #c9beb2;
+  --text-muted: #938679;
+  --accent-saffron: #e29b4f;
+  --accent-saffron-soft: #3a2a1a;
+  --accent-leaf: #7aa384;
+  --accent-leaf-soft: #1f2e23;
+  --accent-warning: #e57a6d;
+  --accent-warning-soft: #38201d;
+  --border-subtle: #38302a;
+  --shadow-card: 0 6px 24px -4px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-serif-sutra {
+  font-family: 'Lora', Georgia, serif;
+}
+
+.pb-safe {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+}
+
+/* Custom scrollbar for desktop & iPad */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 9999px;
+}
