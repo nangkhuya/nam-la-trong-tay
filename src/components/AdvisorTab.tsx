@@ -18,7 +18,7 @@ import {
   SITUATION_PRESETS,
   buildDynamicAdviceFromResponse,
   matchQAOffline,
-  matchSituationOffline,
+  matchSituationStrict,
   stripInlineCitations,
 } from '../data/advisor';
 import { DICTIONARY_TERMS } from '../data/dictionary';
@@ -53,7 +53,7 @@ export function AdvisorTab({
   const [situationInput, setSituationInput] = useState('');
   const [showSituationPresets, setShowSituationPresets] = useState(false);
   const [hasConsulted, setHasConsulted] = useState(false);
-  const [activeAdvice, setActiveAdvice] = useState<SituationAdvice>(SITUATION_PRESETS[0]);
+  const [activeAdvice, setActiveAdvice] = useState<Partial<SituationAdvice> | null>(null);
   const [aiCustomAdvice, setAiCustomAdvice] = useState<string | null>(null);
   const [adviceSourceLabel, setAdviceSourceLabel] = useState<string>('');
   const [notebookConvId, setNotebookConvId] = useState<string | undefined>(undefined);
@@ -169,7 +169,7 @@ export function AdvisorTab({
     const query = (textOverride ?? situationInput).trim();
     if (!query) return;
 
-    const matched = matchSituationOffline(query);
+    const matched = matchSituationStrict(query);
     setHasConsulted(true);
     setActiveAdvice(matched);
     setAiCustomAdvice(null);
@@ -190,6 +190,10 @@ export function AdvisorTab({
         setActiveAdvice(buildDynamicAdviceFromResponse(query, result.text));
       }
       setLoading(false);
+    } else if (!matched) {
+      // Nếu không nối mạng và không khớp preset nào, vẫn tìm theo từ khóa trong phản hồi offline
+      const dynamicOnly = buildDynamicAdviceFromResponse(query, '');
+      setActiveAdvice(dynamicOnly);
     }
   };
 
@@ -217,7 +221,7 @@ export function AdvisorTab({
         replyText = result.text;
         sourceLabel = result.source;
         const dynamicAdvice = buildDynamicAdviceFromResponse(query, result.text);
-        relatedTerms = dynamicAdvice.coreConcepts.map((c) => c.termId);
+        relatedTerms = dynamicAdvice?.coreConcepts?.map((c) => c.termId) || [];
         if (result.conversationId) {
           setNotebookConvId(result.conversationId);
         }
@@ -235,7 +239,9 @@ export function AdvisorTab({
     setMessages((prev) => [...prev, teacherMsg]);
   };
 
-  const relatedLesson = SUTRA_LESSONS.find((l) => l.id === activeAdvice.relatedLessonId);
+  const relatedLesson = activeAdvice?.relatedLessonId
+    ? SUTRA_LESSONS.find((l) => l.id === activeAdvice.relatedLessonId)
+    : undefined;
 
   return (
     <div className="space-y-5 pb-8">
@@ -255,9 +261,10 @@ export function AdvisorTab({
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <NotebookTabs className="w-4 h-4" />
-                Đã kết nối Gemini Notebook: {activeNotebook.name}
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 shadow-[0_0_6px_rgba(16,185,129,0.75)]" />
+                <NotebookTabs className="w-4 h-4 shrink-0" />
+                <span>{activeNotebook.name}</span>
               </span>
               {activeNotebook.notebookUrl && (
                 <a
@@ -283,14 +290,17 @@ export function AdvisorTab({
                         onSelectActiveNotebook(nb.id);
                         setNotebookConvId(undefined);
                       }}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition"
                       style={{
                         backgroundColor: active ? 'var(--accent-leaf)' : 'var(--bg-card)',
                         borderColor: 'var(--accent-leaf)',
                         color: active ? '#ffffff' : 'var(--accent-leaf)',
                       }}
                     >
-                      {nb.name}
+                      {active && (
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                      )}
+                      <span>{nb.name}</span>
                     </button>
                   );
                 })}
@@ -381,8 +391,8 @@ export function AdvisorTab({
                     }}
                     className="text-xs px-3 py-1.5 rounded-full border cursor-pointer transition hover:opacity-85 text-left"
                     style={{
-                      backgroundColor: activeAdvice.id === sit.id ? 'var(--accent-saffron-soft)' : 'var(--bg-card)',
-                      borderColor: activeAdvice.id === sit.id ? 'var(--accent-saffron)' : 'var(--border-subtle)',
+                      backgroundColor: activeAdvice?.id === sit.id ? 'var(--accent-saffron-soft)' : 'var(--bg-card)',
+                      borderColor: activeAdvice?.id === sit.id ? 'var(--accent-saffron)' : 'var(--border-subtle)',
                       color: 'var(--text-primary)',
                     }}
                   >
@@ -441,8 +451,8 @@ export function AdvisorTab({
             </div>
           )}
 
-          {/* Structured Dharma Guidance Card — shown only after user asks or picks a preset */}
-          {hasConsulted && (
+          {/* Structured Dharma Guidance Card — shown only when matching content exists */}
+          {hasConsulted && activeAdvice && (
             <div
               className="rounded-3xl p-5 sm:p-6 border space-y-4"
               style={{
@@ -451,98 +461,108 @@ export function AdvisorTab({
                 boxShadow: 'var(--shadow-card)',
               }}
             >
-            <div>
-              <span
-                className="inline-block text-xs font-semibold px-2.5 py-1 rounded-full mb-2"
-                style={{ backgroundColor: 'var(--accent-leaf-soft)', color: 'var(--accent-leaf)' }}
-              >
-                Gợi ý ứng dụng giáo lý
-              </span>
-              <h3 className="text-lg font-bold font-serif-sutra">{activeAdvice.title}</h3>
-            </div>
-
-            <div className="p-4 rounded-2xl" style={{ backgroundColor: 'var(--bg-card-muted)' }}>
-              <p className="text-xs font-bold uppercase mb-1" style={{ color: 'var(--accent-saffron)' }}>
-                1. Nhận diện gốc rễ tâm lý
-              </p>
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {activeAdvice.psychologicalRoot}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs font-bold uppercase mb-2" style={{ color: 'var(--accent-leaf)' }}>
-                2. Giáo lý &amp; Khái niệm cần dùng (bấm để xem nghĩa)
-              </p>
-              <div className="space-y-2">
-                {activeAdvice.coreConcepts.map((c, idx) => {
-                  const foundTerm = DICTIONARY_TERMS.find((t) => t.id === c.termId);
-                  return (
-                    <div
-                      key={idx}
-                      className="p-3.5 rounded-2xl border flex items-start justify-between gap-3"
-                      style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-card)' }}
-                    >
-                      <div>
-                        <p className="font-semibold text-sm">{c.label}</p>
-                        <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                          {c.why}
-                        </p>
-                      </div>
-                      {foundTerm && (
-                        <button
-                          onClick={() => onSelectTerm(foundTerm)}
-                          className="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 cursor-pointer"
-                          style={{
-                            backgroundColor: 'var(--accent-leaf-soft)',
-                            color: 'var(--accent-leaf)',
-                          }}
-                        >
-                          Tra từ
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+              <div>
+                <span
+                  className="inline-block text-xs font-semibold px-2.5 py-1 rounded-full mb-2"
+                  style={{ backgroundColor: 'var(--accent-leaf-soft)', color: 'var(--accent-leaf)' }}
+                >
+                  Gợi ý ứng dụng giáo lý
+                </span>
+                {activeAdvice.title && (
+                  <h3 className="text-lg font-bold font-serif-sutra">{activeAdvice.title}</h3>
+                )}
               </div>
-            </div>
 
-            <div>
-              <p className="text-xs font-bold uppercase mb-2" style={{ color: 'var(--accent-leaf)' }}>
-                3. Thực hành ngay lúc này
-              </p>
-              <ul className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                {activeAdvice.immediateSteps.map((step, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <HeartHandshake className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-leaf)' }} />
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+              {activeAdvice.psychologicalRoot && (
+                <div className="p-4 rounded-2xl" style={{ backgroundColor: 'var(--bg-card-muted)' }}>
+                  <p className="text-xs font-bold uppercase mb-1" style={{ color: 'var(--accent-saffron)' }}>
+                    Nhận diện gốc rễ tâm lý
+                  </p>
+                  <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    {activeAdvice.psychologicalRoot}
+                  </p>
+                </div>
+              )}
 
-            <div className="p-3.5 rounded-2xl flex items-start gap-2.5" style={{ backgroundColor: 'var(--accent-warning-soft)' }}>
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-warning)' }} />
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>
-                <strong>Lưu ý tránh hiểu sai: </strong>
-                {activeAdvice.misconceptionWarning}
-              </p>
-            </div>
+              {activeAdvice.coreConcepts && activeAdvice.coreConcepts.length > 0 && (
+                <div>
+                  <p className="text-xs font-bold uppercase mb-2" style={{ color: 'var(--accent-leaf)' }}>
+                    Giáo lý &amp; Khái niệm cần dùng (bấm để xem nghĩa)
+                  </p>
+                  <div className="space-y-2">
+                    {activeAdvice.coreConcepts.map((c, idx) => {
+                      const foundTerm = DICTIONARY_TERMS.find((t) => t.id === c.termId);
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3.5 rounded-2xl border flex items-start justify-between gap-3"
+                          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-card)' }}
+                        >
+                          <div>
+                            <p className="font-semibold text-sm">{c.label}</p>
+                            <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                              {c.why}
+                            </p>
+                          </div>
+                          {foundTerm && (
+                            <button
+                              onClick={() => onSelectTerm(foundTerm)}
+                              className="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 cursor-pointer"
+                              style={{
+                                backgroundColor: 'var(--accent-leaf-soft)',
+                                color: 'var(--accent-leaf)',
+                              }}
+                            >
+                              Tra từ
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
-            {relatedLesson && (
-              <button
-                onClick={() => onOpenLesson(relatedLesson)}
-                className="w-full py-3 px-4 rounded-2xl border text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition hover:opacity-90"
-                style={{
-                  backgroundColor: 'var(--accent-leaf-soft)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--accent-leaf)',
-                }}
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Đọc bài kinh liên quan: {relatedLesson.title}</span>
-              </button>
-            )}
+              {activeAdvice.immediateSteps && activeAdvice.immediateSteps.length > 0 && (
+                <div>
+                  <p className="text-xs font-bold uppercase mb-2" style={{ color: 'var(--accent-leaf)' }}>
+                    Thực hành ngay lúc này
+                  </p>
+                  <ul className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    {activeAdvice.immediateSteps.map((step, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <HeartHandshake className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-leaf)' }} />
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {activeAdvice.misconceptionWarning && (
+                <div className="p-3.5 rounded-2xl flex items-start gap-2.5" style={{ backgroundColor: 'var(--accent-warning-soft)' }}>
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-warning)' }} />
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                    <strong>Lưu ý tránh hiểu sai: </strong>
+                    {activeAdvice.misconceptionWarning}
+                  </p>
+                </div>
+              )}
+
+              {relatedLesson && (
+                <button
+                  onClick={() => onOpenLesson(relatedLesson)}
+                  className="w-full py-3 px-4 rounded-2xl border text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition hover:opacity-90"
+                  style={{
+                    backgroundColor: 'var(--accent-leaf-soft)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--accent-leaf)',
+                  }}
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>Đọc bài kinh liên quan: {relatedLesson.title}</span>
+                </button>
+              )}
             </div>
           )}
         </div>

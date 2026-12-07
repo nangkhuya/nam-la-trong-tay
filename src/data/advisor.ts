@@ -222,6 +222,27 @@ export function matchSituationOffline(input: string): SituationAdvice {
   return bestMatch;
 }
 
+export function matchSituationStrict(input: string): SituationAdvice | null {
+  const norm = normalizeVietnamese(input);
+  let bestMatch: SituationAdvice | null = null;
+  let bestScore = 0;
+
+  for (const sit of SITUATION_PRESETS) {
+    let score = 0;
+    for (const kw of sit.keywords) {
+      if (norm.includes(kw)) {
+        score += kw.split(' ').length * 2;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = sit;
+    }
+  }
+
+  return bestScore > 0 ? bestMatch : null;
+}
+
 export function matchQAOffline(input: string): { answer: string; relatedTerms: string[]; matchedQuestion?: string } {
   const norm = normalizeVietnamese(input);
   let bestQA = QA_TOPICS[0];
@@ -269,13 +290,16 @@ export function stripInlineCitations(text: string): string {
 
 /**
  * Đồng bộ các mục gợi ý bên dưới (khái niệm, thực hành, bài kinh liên quan)
- * dựa trên nội dung thực tế của câu phản hồi từ Notebook / AI.
+ * CHỈ trả về các mục thực sự khớp với câu hỏi / câu phản hồi; không dùng thông tin mặc định.
  */
-export function buildDynamicAdviceFromResponse(query: string, responseText: string): SituationAdvice {
+export function buildDynamicAdviceFromResponse(
+  query: string,
+  responseText: string
+): Partial<SituationAdvice> | null {
   const combinedNorm = normalizeVietnamese(`${query} ${responseText}`);
-  const baseAdvice = matchSituationOffline(`${query} ${responseText}`);
+  const strictPreset = matchSituationStrict(`${query} ${responseText}`);
 
-  // Tìm các thuật ngữ Phật học xuất hiện trong câu phản hồi
+  // Tìm các thuật ngữ Phật học xuất hiện trong câu hỏi hoặc câu phản hồi
   const matchedTerms = DICTIONARY_TERMS.filter((term) => {
     const cleanTerm = normalizeVietnamese(term.term.replace(/\(.*?\)/g, ''));
     const pali = term.paliOrSanskrit ? normalizeVietnamese(term.paliOrSanskrit) : '';
@@ -289,10 +313,10 @@ export function buildDynamicAdviceFromResponse(query: string, responseText: stri
           label: t.term,
           why: t.shortMeaning,
         }))
-      : baseAdvice.coreConcepts;
+      : strictPreset?.coreConcepts;
 
-  // Tìm bài kinh liên quan nhất dựa trên nội dung phản hồi
-  let bestLessonId = baseAdvice.relatedLessonId;
+  // Tìm bài kinh liên quan thực sự khớp
+  let bestLessonId: string | undefined = strictPreset?.relatedLessonId;
   let bestLessonScore = 0;
   for (const lesson of SUTRA_LESSONS) {
     let score = 0;
@@ -309,9 +333,20 @@ export function buildDynamicAdviceFromResponse(query: string, responseText: stri
     }
   }
 
+  if (bestLessonScore < 2 && !strictPreset) {
+    bestLessonId = undefined;
+  }
+
+  if (!strictPreset && (!dynamicConcepts || dynamicConcepts.length === 0) && !bestLessonId) {
+    return null;
+  }
+
   return {
-    ...baseAdvice,
+    title: strictPreset?.title || query,
+    psychologicalRoot: strictPreset?.psychologicalRoot,
     coreConcepts: dynamicConcepts,
+    immediateSteps: strictPreset?.immediateSteps,
+    misconceptionWarning: strictPreset?.misconceptionWarning,
     relatedLessonId: bestLessonId,
   };
 }
