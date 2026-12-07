@@ -1,16 +1,26 @@
 import {
   AlertTriangle,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Compass,
   ExternalLink,
   HeartHandshake,
+  Lightbulb,
   MessageCircleHeart,
   NotebookTabs,
   Send,
   Sparkles,
 } from 'lucide-react';
 import { useState } from 'react';
-import { QA_TOPICS, SITUATION_PRESETS, matchQAOffline, matchSituationOffline } from '../data/advisor';
+import {
+  QA_TOPICS,
+  SITUATION_PRESETS,
+  buildDynamicAdviceFromResponse,
+  matchQAOffline,
+  matchSituationOffline,
+  stripInlineCitations,
+} from '../data/advisor';
 import { DICTIONARY_TERMS } from '../data/dictionary';
 import { SUTRA_LESSONS } from '../data/lessons';
 import type { DictionaryTerm, NotebookConfig, SituationAdvice, SutraLesson } from '../types/dharma';
@@ -41,10 +51,10 @@ export function AdvisorTab({
 }: AdvisorTabProps) {
   const [mode, setMode] = useState<'situation' | 'chat'>('situation');
   const [situationInput, setSituationInput] = useState('');
+  const [showSituationPresets, setShowSituationPresets] = useState(false);
   const [activeAdvice, setActiveAdvice] = useState<SituationAdvice>(SITUATION_PRESETS[0]);
   const [aiCustomAdvice, setAiCustomAdvice] = useState<string | null>(null);
   const [adviceSourceLabel, setAdviceSourceLabel] = useState<string>('');
-  const [adviceCitations, setAdviceCitations] = useState<string[]>([]);
   const [notebookConvId, setNotebookConvId] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
 
@@ -93,9 +103,8 @@ export function AdvisorTab({
           const answer = data?.answer || data?.text || data?.reply || data?.response;
           if (answer) {
             return {
-              text: String(answer),
+              text: stripInlineCitations(String(answer)),
               source: `Phản hồi từ Gemini Notebook: ${activeNotebook.name}`,
-              citations: Array.isArray(data?.citations) ? data.citations : undefined,
               conversationId: data?.conversationId || useConversationId,
             };
           }
@@ -144,7 +153,7 @@ export function AdvisorTab({
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) return null;
       return {
-        text,
+        text: stripInlineCitations(text),
         source:
           notebookConfig?.enabled && activeNotebook?.groundedContext?.trim()
             ? `Phản hồi từ tri thức Notebook: ${activeNotebook.name}`
@@ -163,7 +172,6 @@ export function AdvisorTab({
     setActiveAdvice(matched);
     setAiCustomAdvice(null);
     setAdviceSourceLabel('');
-    setAdviceCitations([]);
 
     const shouldCallRemote =
       Boolean(geminiApiKey?.trim()) ||
@@ -177,7 +185,7 @@ export function AdvisorTab({
       if (result) {
         setAiCustomAdvice(result.text);
         setAdviceSourceLabel(result.source);
-        setAdviceCitations(result.citations || []);
+        setActiveAdvice(buildDynamicAdviceFromResponse(query, result.text));
       }
       setLoading(false);
     }
@@ -193,7 +201,7 @@ export function AdvisorTab({
 
     const offline = matchQAOffline(query);
     let replyText = offline.answer;
-    let citations: string[] | undefined;
+    let relatedTerms = offline.relatedTerms;
     let sourceLabel: string | undefined;
 
     const shouldCallRemote =
@@ -205,8 +213,9 @@ export function AdvisorTab({
       const result = await queryNotebookOrGemini(query, notebookConvId);
       if (result) {
         replyText = result.text;
-        citations = result.citations;
         sourceLabel = result.source;
+        const dynamicAdvice = buildDynamicAdviceFromResponse(query, result.text);
+        relatedTerms = dynamicAdvice.coreConcepts.map((c) => c.termId);
         if (result.conversationId) {
           setNotebookConvId(result.conversationId);
         }
@@ -218,8 +227,7 @@ export function AdvisorTab({
       id: `t-${Date.now()}`,
       role: 'teacher',
       text: replyText,
-      relatedTerms: offline.relatedTerms,
-      citations,
+      relatedTerms,
       sourceLabel,
     };
     setMessages((prev) => [...prev, teacherMsg]);
@@ -333,9 +341,54 @@ export function AdvisorTab({
               boxShadow: 'var(--shadow-card)',
             }}
           >
-            <label className="block text-sm font-semibold">
-              Bạn đang gặp tình huống gì muốn nhìn dưới góc độ đạo Phật?
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-sm font-semibold">
+                Bạn đang gặp tình huống gì muốn nhìn dưới góc độ đạo Phật?
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowSituationPresets((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition hover:opacity-85"
+                style={{
+                  backgroundColor: showSituationPresets ? 'var(--accent-saffron-soft)' : 'var(--bg-card-muted)',
+                  borderColor: showSituationPresets ? 'var(--accent-saffron)' : 'var(--border-subtle)',
+                  color: showSituationPresets ? 'var(--accent-saffron)' : 'var(--text-secondary)',
+                }}
+              >
+                <Lightbulb className="w-3.5 h-3.5" />
+                <span>Gợi ý tình huống thường gặp</span>
+                {showSituationPresets ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {showSituationPresets && (
+              <div
+                className="p-3 rounded-2xl border flex flex-wrap gap-2"
+                style={{ backgroundColor: 'var(--bg-card-muted)', borderColor: 'var(--border-subtle)' }}
+              >
+                {SITUATION_PRESETS.map((sit) => (
+                  <button
+                    key={sit.id}
+                    type="button"
+                    onClick={() => {
+                      setSituationInput(sit.title);
+                      setActiveAdvice(sit);
+                      setAiCustomAdvice(null);
+                      setShowSituationPresets(false);
+                    }}
+                    className="text-xs px-3 py-1.5 rounded-full border cursor-pointer transition hover:opacity-85 text-left"
+                    style={{
+                      backgroundColor: activeAdvice.id === sit.id ? 'var(--accent-saffron-soft)' : 'var(--bg-card)',
+                      borderColor: activeAdvice.id === sit.id ? 'var(--accent-saffron)' : 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {sit.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <textarea
               rows={3}
               value={situationInput}
@@ -366,33 +419,6 @@ export function AdvisorTab({
                 <span>{loading ? 'Đang quán chiếu...' : 'Xin Góc Nhìn Phật Pháp'}</span>
               </button>
             </div>
-
-            {/* Quick presets */}
-            <div className="pt-2">
-              <p className="text-xs font-medium mb-2" style={{ color: 'var(--text-muted)' }}>
-                Hoặc chọn nhanh tình huống thường gặp:
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {SITUATION_PRESETS.map((sit) => (
-                  <button
-                    key={sit.id}
-                    onClick={() => {
-                      setSituationInput(sit.title);
-                      setActiveAdvice(sit);
-                      setAiCustomAdvice(null);
-                    }}
-                    className="text-xs px-3 py-1.5 rounded-full border cursor-pointer transition hover:opacity-85 text-left"
-                    style={{
-                      backgroundColor: activeAdvice.id === sit.id ? 'var(--accent-saffron-soft)' : 'var(--bg-card-muted)',
-                      borderColor: activeAdvice.id === sit.id ? 'var(--accent-saffron)' : 'var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {sit.title}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
           {/* AI / Notebook Custom Response if available */}
@@ -409,11 +435,6 @@ export function AdvisorTab({
                 <span>{adviceSourceLabel || 'Lời Thầy Tư Vấn Riêng Cho Tình Huống Của Bạn'}</span>
               </div>
               <p className="text-sm whitespace-pre-line leading-relaxed">{aiCustomAdvice}</p>
-              {adviceCitations.length > 0 && (
-                <div className="pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
-                  <strong>Nguồn tham chiếu trong Notebook:</strong> {adviceCitations.join(' · ')}
-                </div>
-              )}
             </div>
           )}
 
@@ -571,11 +592,6 @@ export function AdvisorTab({
                     </p>
                   )}
                   {msg.text}
-                  {msg.citations && msg.citations.length > 0 && (
-                    <p className="text-[11px] mt-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
-                      Nguồn Notebook: {msg.citations.join(' · ')}
-                    </p>
-                  )}
                 </div>
 
                 {msg.relatedTerms && msg.relatedTerms.length > 0 && (
