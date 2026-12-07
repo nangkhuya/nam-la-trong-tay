@@ -163,7 +163,7 @@ export const QA_TOPICS: { question: string; keywords: string[]; answer: string; 
     question: 'Người mới bắt đầu nên học Phật từ đâu để không bị rối?',
     keywords: ['moi bat dau', 'bat dau', 'nhap mon', 'hoc tu dau', 'so co'],
     answer:
-      'Như tinh thần Kinh Rừng Si-ma-pa ("Nắm Lá Trong Tay"), người mới không cần đọc ngay những bộ kinh triết lý đồ sộ. Hãy bắt đầu từ 3 bước gọn nhẹ:\n1. Hiểu Tứ Diệu Đế để biết gốc rễ khổ đau nằm ở tâm bám víu.\n2. Thực tập 5–10 phút Quán Niệm Hơi Thở mỗi ngày để tâm lắng dịu.\n3. Tập giữ 5 Giới căn bản (không hại sinh mạng, không lấy của không cho, chung thủy, nói thật, giữ tỉnh táo) như chiếc áo giáp bảo vệ hạnh phúc gia đình.',
+      'Như tinh thần Kinh Rừng Sīsapā (Siṃsapā — "Nắm Lá Trong Tay"), người mới không cần đọc ngay những bộ kinh triết lý đồ sộ. Hãy bắt đầu từ 3 bước gọn nhẹ:\n1. Hiểu Tứ Diệu Đế để biết gốc rễ khổ đau nằm ở tâm bám víu.\n2. Thực tập 5–10 phút Quán Niệm Hơi Thở mỗi ngày để tâm lắng dịu.\n3. Tập giữ 5 Giới căn bản (không hại sinh mạng, không lấy của không cho, chung thủy, nói thật, giữ tỉnh táo) như chiếc áo giáp bảo vệ hạnh phúc gia đình.',
     relatedTerms: ['tu-dieu-de', 'chanh-niem', 'ngu-gioi'],
   },
   {

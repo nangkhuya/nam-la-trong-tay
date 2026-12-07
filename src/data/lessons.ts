@@ -48,10 +48,10 @@ export const SUTRA_LESSONS: SutraLesson[] = [
     topic: 'tam-an',
     lengthLabel: 'Ngắn',
     durationByLevel: { 'so-co': 10, 'trung-cap': 15, 'nang-cao': 20 },
-    title: 'Kinh Rừng Si-ma-pa (Nắm Lá Trong Tay)',
+    title: 'Kinh Rừng Sīsapā (Siṃsapā) — Nắm Lá Trong Tay',
     source: 'Tương Ưng Bộ Kinh (SN 56.31)',
     originalExcerpt:
-      'Một thuở nọ, Đức Thế Tôn nắm một ít lá cây Si-ma-pa trong tay và hỏi các Tỳ-kheo: "Này các Tỳ-kheo, lá trong tay Ta nhiều hay lá trong rừng Si-ma-pa này nhiều?" — "Bạch Thế Tôn, lá trong tay Ngài thật quá ít, còn lá trong rừng nhiều hơn gấp bội." — "Cũng vậy, điều Ta chứng ngộ thì nhiều như lá trong rừng, điều Ta giảng dạy chỉ ít như nắm lá trong tay, vì những điều ấy hữu ích, đưa đến hết khổ và an lạc."',
+      'Một thuở nọ, Đức Thế Tôn nắm một ít lá cây Sīsapā trong tay và hỏi các Tỳ-kheo: "Này các Tỳ-kheo, lá trong tay Ta nhiều hay lá trong rừng Sīsapā này nhiều?" — "Bạch Thế Tôn, lá trong tay Ngài thật quá ít, còn lá trong rừng nhiều hơn gấp bội." — "Cũng vậy, điều Ta chứng ngộ thì nhiều như lá trong rừng, điều Ta giảng dạy chỉ ít như nắm lá trong tay, vì những điều ấy hữu ích, đưa đến hết khổ và an lạc."',
     conciseSummary: [
       'Đức Phật không dạy những triết lý viển vông để thỏa mãn trí tò mò, mà chỉ dạy những gì thiết thực.',
       'Mục tiêu tối hậu của việc học Pháp là chuyển hóa khổ đau và nuôi dưỡng bình an ngay trong hiện tại.',
@@ -61,9 +61,9 @@ export const SUTRA_LESSONS: SutraLesson[] = [
       'so-co':
         'Quý thầy thường ví bài kinh này như chiếc la bàn cho người mới học đạo. Đôi khi ta thấy kinh điển quá đồ sộ nên sinh tâm ngán ngại. Đức Phật trấn an rằng: bạn không cần phải thuộc hết cả khu rừng chữ nghĩa mới có thể bớt khổ. Chỉ cần nắm chắc "nắm lá" thiết thực — tức là hiểu mình đang khổ vì đâu và thực hành bớt tham, bớt giận mỗi ngày — là đã đi đúng đường rồi.',
       'trung-cap':
-        'Trong Tương Ưng Bộ, bài kinh Rừng Si-ma-pa đặt ra tiêu chuẩn vàng để chọn lọc điều đáng học: "có liên hệ đến mục đích, căn bản phạm hạnh, đưa đến yểm ly, ly tham, đoạn diệt, an tịnh, thắng trí, giác ngộ". Khi đọc sách hay nghe giảng, người học Pháp cần tự hỏi: kiến thức này có giúp mình bớt cố chấp và thương người hơn không?',
+        'Trong Tương Ưng Bộ, bài kinh Rừng Sīsapā (Siṃsapā) đặt ra tiêu chuẩn vàng để chọn lọc điều đáng học: "có liên hệ đến mục đích, căn bản phạm hạnh, đưa đến yểm ly, ly tham, đoạn diệt, an tịnh, thắng trí, giác ngộ". Khi đọc sách hay nghe giảng, người học Pháp cần tự hỏi: kiến thức này có giúp mình bớt cố chấp và thương người hơn không?',
       'nang-cao':
-        'Kinh Simsapa là tuyên ngôn thực dụng tâm linh (spiritual pragmatism) của Đức Phật, tương đồng với Kinh Tiểu Kinh Māluṅkya (MN 63 - ví dụ mũi tên độc). Sự phân biệt giữa "tri thức bác học" (pariyatti thuần túy) và "tri thức đưa đến giải thoát" (paṭipatti - paṭivedha) nhắc nhở hành giả không rơi vào hý luận (papañca), mà quy tụ mọi pháp học về Tứ Thánh Đế ngay trên thân tâm hiện tiền.',
+        'Kinh Sīsapā (Siṃsapā) là tuyên ngôn thực dụng tâm linh (spiritual pragmatism) của Đức Phật, tương đồng với Kinh Tiểu Kinh Māluṅkya (MN 63 - ví dụ mũi tên độc). Sự phân biệt giữa "tri thức bác học" (pariyatti thuần túy) và "tri thức đưa đến giải thoát" (paṭipatti - paṭivedha) nhắc nhở hành giả không rơi vào hý luận (papañca), mà quy tụ mọi pháp học về Tứ Thánh Đế ngay trên thân tâm hiện tiền.',
     },
     dailyApplication: [
       'Trước khi tranh luận một vấn đề gì, tự hỏi: "Nói điều này có giúp hai bên bớt căng thẳng và hiểu nhau hơn không?"',

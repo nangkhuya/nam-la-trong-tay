@@ -14,7 +14,7 @@ const DEFAULT_PROGRESS: UserProgress = {
       id: 'sample-1',
       dateISO: new Date().toISOString().slice(0, 10),
       lessonId: 'simsapa',
-      lessonTitle: 'Kinh Rừng Si-ma-pa (Nắm Lá Trong Tay)',
+      lessonTitle: 'Kinh Rừng Sīsapā (Siṃsapā) — Nắm Lá Trong Tay',
       learnedNote: 'Học Pháp cốt để bớt khổ ngay hôm nay, không cần ôm đồm quá nhiều chữ nghĩa.',
       appliedNote: 'Khi sắp tranh luận với đồng nghiệp, mình đã dừng lại 3 giây và giữ hòa khí.',
       mood: 'An lạc',

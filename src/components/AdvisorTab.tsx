@@ -55,7 +55,7 @@ export function AdvisorTab({ geminiApiKey, onSelectTerm, onOpenLesson }: Advisor
             systemInstruction: {
               parts: [
                 {
-                  text: 'Bạn là một vị Thầy giảng Phật pháp từ bi, trí tuệ, gần gũi, thực tế (tinh thần Kinh Rừng Si-ma-pa - Nắm Lá Trong Tay). Hãy trả lời bằng tiếng Việt ấm áp, súc tích, tránh giáo điều khô khan, luôn gắn giáo lý với thực hành đời sống và nhắc nhở tránh hiểu lầm sai lệch.',
+                  text: 'Bạn là một vị Thầy giảng Phật pháp từ bi, trí tuệ, gần gũi, thực tế (tinh thần Kinh Rừng Sīsapā / Siṃsapā - Nắm Lá Trong Tay). Hãy trả lời bằng tiếng Việt ấm áp, súc tích, tránh giáo điều khô khan, luôn gắn giáo lý với thực hành đời sống và nhắc nhở tránh hiểu lầm sai lệch.',
                 },
               ],
             },

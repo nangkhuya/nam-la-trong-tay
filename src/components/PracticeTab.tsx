@@ -283,7 +283,7 @@ export function PracticeTab({
                 </div>
                 <h3 className="text-lg font-bold font-serif-sutra">Trắc Nghiệm Củng Cố Tuần 1</h3>
                 <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  5 câu hỏi ôn lại Kinh Rừng Si-ma-pa, Tứ Diệu Đế, Quán Niệm Hơi Thở, Hai Mũi Tên và đối trị cơn giận.
+                  5 câu hỏi ôn lại Kinh Rừng Sīsapā (Siṃsapā), Tứ Diệu Đế, Quán Niệm Hơi Thở, Hai Mũi Tên và đối trị cơn giận.
                 </p>
                 <button
                   onClick={() => startQuiz('weekly')}

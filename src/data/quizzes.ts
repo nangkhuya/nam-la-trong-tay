@@ -6,7 +6,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'w1',
     period: 'weekly',
     relatedLessonId: 'simsapa',
-    question: 'Ý nghĩa cốt lõi của hình ảnh "Nắm lá trong tay" (Kinh Rừng Si-ma-pa) là gì?',
+    question: 'Ý nghĩa cốt lõi của hình ảnh "Nắm lá trong tay" (Kinh Rừng Sīsapā / Siṃsapā) là gì?',
     options: [
       'Người học Phật phải đọc thuộc toàn bộ kinh sách như lá trong rừng mới giác ngộ.',
       'Đức Phật chỉ dạy những điều thiết thực giúp chuyển hóa khổ đau và mang lại an lạc.',
