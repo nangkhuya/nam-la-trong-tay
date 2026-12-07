@@ -524,9 +524,6 @@ export function PracticeTab({
                 )}
                 <div>
                   <h3 className="font-bold text-sm">Quản Lý Danh Mục Bài giảng Quý Thầy Cô*</h3>
-                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Chỉ Chủ App mới có quyền thêm/bớt bài giảng, gắn link và gửi tài liệu cho người dùng đọc.
-                  </p>
                   <p className="text-[11px] italic mt-0.5" style={{ color: 'var(--text-muted)' }}>
                     * Mục này do Chủ App và Quản trị viên đăng bài.
                   </p>
