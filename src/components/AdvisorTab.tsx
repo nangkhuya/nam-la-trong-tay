@@ -464,7 +464,7 @@ export function AdvisorTab({
               }}
             >
               <p className="text-xs font-semibold" style={{ color: 'var(--accent-leaf)' }}>
-                Đang hỏi {activeNotebook?.name || 'Notebook'}...
+                Chiêm nghiệm về câu hỏi, trước khi phản hồi...
               </p>
               <div className="h-3 rounded-full w-3/4" style={{ backgroundColor: 'var(--bg-secondary)' }} />
               <div className="h-3 rounded-full w-1/2" style={{ backgroundColor: 'var(--bg-secondary)' }} />
